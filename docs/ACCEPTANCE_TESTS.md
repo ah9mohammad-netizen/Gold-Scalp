@@ -6,7 +6,7 @@ Command: `sh tools/run_acceptance.sh` (stdlib `unittest`, no third-party package
 Ran 42 tests in ~7 s
 
 OK
-SHA256SUMS OK (125 files)
+SHA256SUMS OK (126 files)
 ```
 
 Fixture data: `tests/fixtures/price/` — 21 UTC days of 1-minute bid/ask XAU/USD candles (the 10
@@ -109,8 +109,8 @@ exits 0 (no crash, no silent skip) — except `spec_mismatch`, which exits 2:
 
 ## T6 — Manifest + append-only ledger: PASS
 
-`tests/test_t6_manifest_append_only.py` (4 tests). `SHA256SUMS` lists all 125 tracked files (source,
+`tests/test_t6_manifest_append_only.py` (4 tests). `SHA256SUMS` lists all 126 tracked files (source,
 spec, docs, scheduler, tests incl. fixtures, committed ledger + snapshots, tools); every hash matches;
-`python3 tools/make_manifest.py --check` → `SHA256SUMS OK (125 files)`; `sha256sum -c SHA256SUMS` works
+`python3 tools/make_manifest.py --check` → `SHA256SUMS OK (126 files)`; `sha256sum -c SHA256SUMS` works
 from the repo root. The committed ledger files are valid JSONL with `schema: xau_paper_ledger/v1` and
 the full provenance fields; a `--recompute` run appends bytes and never rewrites earlier lines.
