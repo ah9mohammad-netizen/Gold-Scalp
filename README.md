@@ -200,7 +200,7 @@ Files: `Dockerfile` (python:3.11-slim + `dukascopy-python==7.0.0`), `railway.jso
 
 Deploy (dashboard or CLI):
 
-1. Create a Railway project from this GitHub repo (`ah9mohammad-netizen/XAUTrader`,
+1. Create a Railway project from this GitHub repo (`ah9mohammad-netizen/Gold-Scalp`,
    branch `arena/bff49c21-gold-scalp` or `main` after merge). Railway builds the `Dockerfile` and reads
    `railway.json` → Service Settings → **Cron Schedule** `30 0 * * *` (UTC), Start Command
    `sh scheduler/entrypoint.sh`.
