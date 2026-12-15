@@ -114,7 +114,10 @@ Alternatives: `scheduler/cron.example` (plain cron `30 0 * * *`), `scheduler/git
 
 `XAU_paper_ledger_2026-12-15.zip` (full repo, excludes `.git`, `data/`, `state.json`),
 `README.md`, `frozen_spec.json`, `SHA256SUMS`, `PAPER_BOT_BUILD_REPORT_2026-12-15.md`,
-`HANDOFF_NEXT_AGENT.md`, `ACCEPTANCE_TESTS.md`, and the ledger files
-(`candidates.jsonl`, `summary.jsonl`, `status.jsonl`, `ledger_README.md`).
-Repo: https://github.com/ah9mohammad-netizen/Gold-Scalp (branch `arena/bff49c21-gold-scalp`,
-commit `9f5f170` = build v1; a docs-only follow-up commit adds this report, `ACCEPTANCE_TESTS.md`, `HANDOFF_NEXT_AGENT.md` and the README repo-name fix).
+`HANDOFF_NEXT_AGENT.md`, `ACCEPTANCE_TESTS.md`, `START_HERE_UPDATED_2026-12-15_paper_ledger.txt`,
+and the ledger files (`candidates.jsonl`, `summary.jsonl`, `status.jsonl`, `ledger_README.md`).
+The canonical START HERE doc (`XAU_AGENT_START_HERE_LATEST_STATUS`) was updated in place: header
+line + "Current state" block replaced, new dated entry prepended, all prior entries preserved.
+Repo: https://github.com/ah9mohammad-netizen/Gold-Scalp (branch `arena/bff49c21-gold-scalp`;
+build v1 = `9f5f170`, docs/manifest commits follow; `SHA256SUMS` inside the zip matches the zip's
+own contents).

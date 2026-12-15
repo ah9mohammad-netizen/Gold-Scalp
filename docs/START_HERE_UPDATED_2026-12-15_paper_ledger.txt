@@ -1,0 +1,115 @@
+XAU/USD Treasure-Map Research — START HERE (Latest Status Index)
+Last updated: 2026-12-15 (UTC), paper-ledger build (daily ledger v1 built, backfilled, 42/42 acceptance tests; leader TIME_EXCLUDE_0004_ATR2.0 unchanged; evidence gate NOT met: 0 prospective trades)
+Maintainer rule: append dated update entries; preserve prior updates/raw data.
+
+
+Read order: Master handoff https://docs.google.com/document/d/18P-_RLqAU4fZiBiCUYZJFuN2gkyuYKAr/edit ; this index; latest dated update; older archives as needed.
+
+
+Project objective
+Investigate public Telegram XAU/USD map zones and public signals. Conformity and trading performance are separate. No map formula, Eplanet specification, verified profitability, paper bot, live account connection, or orders exist. Never request secrets or place orders.
+
+
+Current state — 2026-12-15 (after the paper-ledger build)
+- Authoritative v2 bundle remains unchanged: https://drive.google.com/file/d/1Tg55Y0U-QgoPQuQVqW9MzKL_Mh6AhFjB/view?usp=drivesdk. 340 atomic events/17 source sessions, 132 signal calls, 936 zones, 698 canonical zone audit rows; public-negative candidates are not proof of private non-trading.
+- v3 adjudicated copy and frozen conformity evaluation are in https://drive.google.com/drive/folders/1R2ee-QaE3yKBNN7t44lUl-7si1vfF5W3. Exact-leg: 6709 selects 3663 buy and drops 3670; 6716 cancels only 3668/3662 parent legs and does not cancel earlier 3663. 17 eligible rows remain medium/low confidence. Frozen simple fade rule matched 0/210 emissions to 0/130 eligible admin calls; conformity is not win rate.
+- Strategy rounds: first 30-configuration screen https://drive.google.com/drive/folders/1Nk9IO6kDohmrGy5RFdq8qNw7Q8bNSSmW; second-round 96-configuration breakout/retest refinement https://drive.google.com/drive/folders/1U6q3sxNqU5Jeut_A9Vd8BbkHABJTfRPS; round 3 (controls, 28 predeclared variants, stress, latency, first prospective check) https://drive.google.com/drive/folders/1g__cVwqGk6RdH_97hZmmCo3-Mc1pi7R-; round 4 (extended 10-session train; TIME_EXCLUDE_0004) https://drive.google.com/drive/folders/1M9mF_5zLEkg7NeitPbBO9qJGr7slF408; round 5 (stress-grid ranking, Monte Carlo, ATR stops, drift filter) https://drive.google.com/drive/folders/18V3Qt444dhw0Te7RE-3tcl9GgiWrUEAg; round 6 (low-DOF refinements; no promotion; leader unchanged) https://drive.google.com/drive/folders/1MFWUGNbjUaPlaKD6xHZC3r6J22mSRo8t; paper ledger v1 (daily measurement instrument) https://drive.google.com/drive/folders/1DQYfkzyPWatjnswa3yA3ZCyoU539kTZr.
+- Incumbent research candidate specification (unchanged, preserved): https://drive.google.com/file/d/1o63XfqYd5gfuXYorESJRfX8trffOuv05/view?usp=drivesdk. 1m max/red zone breakout-retest rule, $1 retest penetration, $0.50 continuation buffer, two closes, $5 stop/$10 target. Round 3 verified this reproduces byte-for-byte and kept it unchanged as the control.
+- LEADING CANDIDATE (unchanged since round 5): **TIME_EXCLUDE_0004_ATR2.0** — skip entry hours 00–03 UTC; stop = 2.0 × ATR14 (1m mids at signal bar); target = 2 × stop distance; R = net USD/oz ÷ stop distance. Extended-train: min +11.19R across the 12-cell stress grid (base +13.33R, mean +1.33R, 80% wins, maxDD −1.07R, excl-best +7.60R, n=10/7 sessions, CI [+0.45, +1.93], MC P=0.998, stress-MC 0.999, DSR 0.788 N=11 / 0.653 N=49). Caveats: the margin over TIME_EXCLUDE_0004 is TWO trades flipping (−1.06R → ≈+1.9R: Nov 17 ATR stop $2.68 tighter; Nov 24 ATR stop $7.60 wider); validation −1.30R/4; explore +0.53R/3 but −6.63 USD/oz; ATR stop avg 5.60 USD/oz vs fixed 5.00 — sizing convention must be settled before execution review.
+- Round 6 results (2026-12-15; protocol_round6.json hashed 08:16:50Z, file 7e8a280e…, canonical 634d391f…; engine port reproduced all 10 carried round-5 variants trade-for-trade): **no variant promoted; leader unchanged.** New low-DOF hypotheses on extended train (min total R | base total | n): TIME_EXCLUDE_0004_ATR2.0_DRIFT min +8.85 (2nd overall, still 2.3R below leader; drift filter removes exactly the two flip trades) | TIME_EXCLUDE_0004_ATR2.0_BREAKEVEN_1R min +3.91 (worse: two target winners cut to ≈0R by stop_be) | SPREAD_EXCLUDE_0.60 min +0.18 (identical to FILTER_SPREAD_0.60; removes only 1 of the 3 early-hour losers → hour ban is NOT a spread proxy) | STRUCT_STOP_2.0 min −6.25 (worst; retest-extreme stops avg 11.30 USD/oz; fails eligibility maxDD −6.67R). Report-only: ATR cap 8.0 ≈ no change (13.32 vs 13.33); 30-min time stop worse (10.15 vs 13.33). Promotion rule all-fail → promoted_this_round: [].
+- Research conclusion (round 6): the predeclared low-DOF refinement space on the extended train is exhausted; further train-side selection would be noise-fitting. Frozen tracking set: frozen_tracking_set_round6.json (leader; round-5 promoted set; round-6 hypotheses recorded as rejected/runner-up).
+- Prospective Dec 15 partial (map 6773, quotes 00:00–07:38Z): INCUMBENT 1 trade −1.06R (stop); ATR_STOP_2.0 −1.07R; FILTER_SPREAD/SPREAD_EXCLUDE −1.06R; STRUCT_STOP_2.0 −1.07R; TIME_EXCLUDE_0004 / _ATR2.0 / _DRIFT / _BREAKEVEN_1R / DIR_4H_DRIFT: 0 trades. Re-score at session close, no tuning.
+- Evidence gate (≥100 prospective trades / ≥20 sessions, positive after doubled costs and worst fills, majority of sessions positive, clustered CI excluding zero) NOT met: 0 prospective trades / 0 prospective sessions. **Paper ledger v1 BUILT (2026-12-15)**: repo https://github.com/ah9mohammad-netizen/Gold-Scalp (branch arena/bff49c21-gold-scalp), folder https://drive.google.com/drive/folders/1DQYfkzyPWatjnswa3yA3ZCyoU539kTZr, report https://drive.google.com/file/d/1fKvhzUqFmnuR91XTONDkUpmAsXBsLU_Z/view, zip https://drive.google.com/file/d/18fGBV3D_TPk_22q5JqtTeBwz_ybQ61AL/view. Frozen engine (sha256 7a0e096d…) + the 3 frozen arm dicts (LEADER = TIME_EXCLUDE_0004_ATR2.0, INCUMBENT, TIME_EXCLUDE_0004); run_daily.py scores the closed UTC session and appends an append-only JSONL ledger (candidates/summary/status + snapshots), same-spec re-runs are no-ops, every missed day leaves a status row; daily 00:30 UTC cron deployment (Dockerfile + railway.json + scheduler/entrypoint.sh) ready on Railway. Acceptance tests T1–T6: 42/42 PASS (T1 engine reproduction trade-for-trade: LEADER n=10 +13.3348R, INCUMBENT n=13 +4.2200R, TIME_EXCLUDE_0004 n=10 +7.4000R; T2 Dec-15 partial INCUMBENT 1 −1.06R; T3 backfill equals the published validation/explore/dec15-partial totals). Backfill 2026-12-01..04, 07..11, 14 + 12-15 partial (11 sessions, rows backfill:true, excluded from the gate counter): LEADER 7 trades −0.7707R (−18.88 USD/oz); INCUMBENT 17 trades −0.02R; TIME_EXCLUDE_0004 7 trades +7.58R. The 12-15 partial row is is_partial:true / expected_finalization:"pending" — the closed-day re-score will supersede it and be the first prospective row. No broker, no credentials, no orders; no paper bot → real orders until the gate is met AND the user reviews execution explicitly.
+- The 2026-12-07 through 2026-12-14 block was inspected by earlier work and is not pristine. Map 6773 (2026-12-15) was the first genuinely unseen map; its partial-day result is prospective. Do not tune Dec 7–14.
+- All backtests are Dukascopy 1m OTC spot bid/ask proxies, not Eplanet/MT5, tick data, or futures. Execution assumes $0.20 adverse slippage each side, $0.10/oz round-trip fee, next-minute market fill, stop-first ambiguity, one exposure at a time and session close.
+- Next: (1) re-score the closed Dec 15 session (full day, live fetch, NOT backfill) and every new map (6774+) once, no tuning, for the frozen tracking set — the first prospective ledger row; (2) verify the first scheduled 00:30 UTC ledger run and read ledger/summary.jsonl + status.jsonl; (3) settle the ATR risk-sizing convention (both R and usd_per_oz are logged); (4) obtain Eplanet/MT5 demo specs before any execution review. No paper testing before evidence accumulates and execution is reviewed.
+
+
+Latest dated update
+2026-12-15 — Paper ledger v1 built: daily measurement instrument, backfilled, 42/42 acceptance tests — gate NOT met, no orders
+Folder: https://drive.google.com/drive/folders/1DQYfkzyPWatjnswa3yA3ZCyoU539kTZr
+Repo: https://github.com/ah9mohammad-netizen/Gold-Scalp (branch arena/bff49c21-gold-scalp)
+Build report: https://drive.google.com/file/d/1fKvhzUqFmnuR91XTONDkUpmAsXBsLU_Z/view
+Handoff: https://drive.google.com/file/d/1-cvnodJiaH7EIhGpk-1bLTVCkhTMjELW/view
+Acceptance log: https://drive.google.com/file/d/1ORidSxyPd2anvESmz0f0zknkSBUwG11B/view
+Bundle zip: https://drive.google.com/file/d/18fGBV3D_TPk_22q5JqtTeBwz_ybQ61AL/view?usp=drivesdk
+frozen_spec.json: https://drive.google.com/file/d/12iZvrbVmcPABnWqZ2cLNJMUwy9xBqttE/view
+SHA256SUMS: https://drive.google.com/file/d/1h8fVAMlog3SVFq1tZ7bLuc6t-K6Y9fTG/view
+Ledger files: candidates.jsonl https://drive.google.com/file/d/110H14Lk2tabUhqUV6p87RxunJzP6Xpxt/view · summary.jsonl https://drive.google.com/file/d/1joc6_VOFPFjDWlDxu9wsjA8lIDFlMWcL/view · status.jsonl https://drive.google.com/file/d/19h25PWvubNt2AKsBmTAhoE7qJIdEZukM/view
+Result: frozen engine (sha256 7a0e096d…) + the 3 frozen arm dicts reproduce the Round-6 extended-train trades trade-for-trade (T1 PASS: LEADER n=10 +13.3348R; INCUMBENT n=13 +4.2200R; TIME_EXCLUDE_0004 n=10 +7.4000R; validation and explore too); Dec-15 partial reproduced with the real CLI (T2 PASS: LEADER 0, INCUMBENT 1 −1.06R, TIME_EXCLUDE_0004 0); backfill of 11 sessions equals the published validation/explore/dec15-partial totals (T3 PASS); idempotency, failure modes, manifest + append-only all PASS (42 tests). Backfill ledger (backfill:true — NOT prospective evidence): LEADER 7 trades −0.7707R (−18.88 USD/oz), INCUMBENT 17 trades −0.02R, TIME_EXCLUDE_0004 7 trades +7.58R; per-day LEADER 12-02 +0.7797, 12-03 −2.0767, 12-09 +1.5570, 12-10 −1.0307. Gate progress stays 0 trades / 0 sessions; the 12-15 partial is pending finalization and the closed-day re-score supersedes it automatically (version 2, first prospective row). Next: closed-Dec-15 re-score; verify first scheduled ledger run; settle ATR sizing. Evidence gate NOT met; no paper bot → real orders.
+
+2026-12-15 — Round 6: low-DOF refinements (struct stop, spread rule, triple combo, breakeven) — no promotion, leader unchanged
+Folder: https://drive.google.com/drive/folders/1MFWUGNbjUaPlaKD6xHZC3r6J22mSRo8t
+Report: https://drive.google.com/file/d/1D0MK0YghPyzSFUzNkg01IkoHIu566Mm6/view
+Protocol (predeclared, sha256 7e8a280e… / canonical 634d391f…, written 08:16:50Z before scoring): https://drive.google.com/file/d/1gfr5xaONhTo3iCj3xbXJFCGS9XHWK2wy/view?usp=drivesdk
+Frozen tracking set (leader unchanged): https://drive.google.com/file/d/1Wy2RTt6bmtPOtli9JqeJ5OHiHsMIoVg5/view?usp=drivesdk
+Decision record (no promotion): https://drive.google.com/file/d/1FY4aCy_KU5o3qIUZ0xdWmpI6AamD5DqL/view?usp=drivesdk
+Paper-ledger design note: https://drive.google.com/file/d/1LHMcodj1NSJuscdFjQsJk72STUWuR_ri/view
+Bundle zip: https://drive.google.com/file/d/1qSoGdB3m7eX4YNgUA3SKm-1GkxzB8ZjL/view?usp=drivesdk
+Result: no round-6 variant met the 5-condition promotion rule → promoted_this_round []. Best new: triple combo TIME_EXCLUDE_0004_ATR2.0_DRIFT min +8.85R (2nd overall, 2.3R below leader; its 4h-drift filter removes exactly the two trades that give the leader its margin). Breakeven-1R +3.91R (worse). SPREAD_EXCLUDE_0.60 +0.18R (identical to FILTER_SPREAD_0.60; hour ban is not a spread proxy). STRUCT_STOP_2.0 −6.25R (worst; ineligible). Report-only ATR cap 8.0 ≈ no change; 30-min time stop worse. Research on the train partition closed. Evidence gate NOT met. Next: daily paper ledger when user approves; closed-Dec-15 re-score.
+
+2026-12-15 — Round 5: stress-grid ranking, Monte Carlo layer, ATR stop + time filter leading candidate
+Folder: https://drive.google.com/drive/folders/18V3Qt444dhw0Te7RE-3tcl9GgiWrUEAg
+Report: https://drive.google.com/file/d/15dQah0RAAyWWb2tS8t5Pya5b5l9f7BtS/view
+Protocol (predeclared, sha256 49574a85…): https://drive.google.com/file/d/1IlPuOSh65Y-XbHfV1D_sgpds7DbrNO78/view?usp=drivesdk
+Frozen tracking set (10 variants; leading candidate TIME_EXCLUDE_0004_ATR2.0): https://drive.google.com/file/d/1nvn4Uoqk3NgBkanTX1UbCa76wf8g75kv/view?usp=drivesdk
+Decision record: https://drive.google.com/file/d/1MM8AuduyFrp7jAp3x2P4X4sNGZwKu_rh/view?usp=drivesdk
+Bundle zip: https://drive.google.com/file/d/1RWRD1Sxl_uPHsfqAY417EIk-ePuPo32L/view?usp=drivesdk
+Engineering note: protocol frozen 07:40:57Z before scoring; port verified trade-for-trade against round-4 published trades (round5_port_verification.json). MC B=5000 session-clustered over all 10 train sessions. Promoted by rule: TIME_EXCLUDE_0004_ATR2.0 (leader), ATR_STOP_2.0, DIR_4H_DRIFT, TIME_EXCLUDE_0004_DRIFT. Caveat: the leader's gain over TIME_EXCLUDE_0004 is two trade flips; off-train behaviour is mixed (validation −1.30R) — recorded, not re-selected on. Evidence gate NOT met.
+
+2026-12-15 — Round 4 (partial): extended train + time filter
+Folder: https://drive.google.com/drive/folders/1M9mF_5zLEkg7NeitPbBO9qJGr7slF408
+Report: https://drive.google.com/file/d/1qdVX_NduNTMIuy5_f0Vpy1xSMPiC8mE1/view
+Result: TIME_EXCLUDE_0004 (skip entry hours 00–03 UTC) train n=10 +7.40R excl-best +1.58R; incumbent extended-train n=13 +4.22R.
+
+2026-12-15 — Round 3: reproducibility, fair controls, predeclared variants, stress, first prospective check
+Folder: https://drive.google.com/drive/folders/1g__cVwqGk6RdH_97hZmmCo3-Mc1pi7R-
+Update doc: https://drive.google.com/file/d/1YhcSupFe1QevJNSHYODqlajwUSLqqvHA/view (report; agent-update MD in folder)
+Bundle zip (131 files + SHA256SUMS_round3.txt): https://drive.google.com/file/d/1Pfu0D3tCeqiv0JQuxCsM2ER1VYPipyRE/view?usp=drivesdk
+Protocol (predeclared, sha256 99555fec…): https://drive.google.com/file/d/1BJUrIV02aqFhlXhYF2XofpbRPgkaMygf/view?usp=drivesdk
+Frozen compact set (sha256 dc2733fc…): https://drive.google.com/file/d/1t3NkxU8zKLelqfWD4vpF83NydMAkUTZo/view?usp=drivesdk
+Reproducibility record: https://drive.google.com/file/d/1piw1XOwnRoiEsNEp_gZBtGtwyDuazV11/view?usp=drivesdk
+
+
+
+
+Prior update log (preserved)
+2026-12-15 — Breakout/retest refinement, clean handoff release
+Folder: https://drive.google.com/drive/folders/1U6q3sxNqU5Jeut_A9Vd8BbkHABJTfRPS
+Update doc: https://docs.google.com/document/d/16J0dCUC4LUnfiw4qmICdOuWvy5-gWhru-pOB2o6m-jM/edit
+Candidate spec: https://drive.google.com/file/d/1o63XfqYd5gfuXYorESJRfX8trffOuv05/view?usp=drivesdk
+Handoff prompt v2: https://drive.google.com/file/d/17dPXG9fFu6vAc0G9KxfrVQgCYNuDZPxr/view?usp=drivesdk
+Final verified ZIP: https://drive.google.com/file/d/11jBgPmVnb8fabVWu5bG8W3DprSJ-K8e5/view?usp=drivesdk
+
+
+2026-12-15 — Breakout/retest refinement round 2
+Update doc: https://docs.google.com/document/d/1G3zHBnd-i2OASxdVQwPx8XebRtqbH4avNZ_I8lpuKwc/edit
+Report v2: https://drive.google.com/file/d/1CXB5enfTzmiIV0WcpgjUeVjcLIIYqwQZ/view
+
+
+2026-12-15 — Strategy exploration (training-only variants)
+Folder: https://drive.google.com/drive/folders/1Nk9IO6kDohmrGy5RFdq8qNw7Q8bNSSmW
+Update doc: https://docs.google.com/document/d/15CD600qOOZu0Mo-7WMNqH3D9G0QCaqql_82kF4Q_lv0/edit
+
+
+2026-12-15 — Frozen conformity and inspired backtest
+Folder: https://drive.google.com/drive/folders/1R2ee-QaE3yKBNN7t44lUl-7si1vfF5W3
+Update doc: https://docs.google.com/document/d/1yil0nJFxww1QE4k0eKhlkOs3y2Vij4sxNX85oeqYpY8/edit
+Key outputs: v3 labels, frozen rules/ledger, zero-match conformity, event logs, trade log, summaries, assumptions, limitations and code.
+
+
+2026-12-15 — Atomic labels, map strength, cancellation-aware negatives
+Folder: https://drive.google.com/drive/folders/1WCXfNEcYx1_P4jJmT4Rhaw7cS9woiMJY
+Update doc: https://docs.google.com/document/d/1-F1NrpMC8LAtJVPp8HARu56pvcIm7onba74WR6F_2B4/edit
+Bundle: https://drive.google.com/file/d/1Tg55Y0U-QgoPQuQVqW9MzKL_Mh6AhFjB/view?usp=drivesdk
+Result: 340 atomic labels, 936 zones, 698 cancellation-aware zone audit. 6709 keeps 3663 and cancels 3670.
+
+
+2026-12-14 — Signal labeling + Dec 5-14 data + map linkage/negatives
+Folder: https://drive.google.com/drive/folders/1Lv_jOHWTMjtsVza7h_7QAV_eW1bKpCKU
+Update doc: https://docs.google.com/document/d/1mUXVu3YIcBy0pTp5Q178tS1ojbnQ7AxMW0i5WoSt-wg/edit
+Result: first structured label/negative sample, expanded archive and data.
+
+
+Rules/definitions
+Atomic event = one direction + level/range + UTC time + status + asset. Keep direct and conditional separate. Price tolerance $1.50 or same map zone compatible direction. Timing: fire at/before admin post and within 15 minutes. Precision/recall have explicit denominators. Conformity is not win rate. Dukascopy is proxy only; public negatives do not establish private non-trading. Preserve raw data and all prior updates. R improvements are research progress; a small positive sample is not proof.
