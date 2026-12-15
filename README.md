@@ -1,0 +1,293 @@
+# xau_paper_ledger
+
+**A daily paper-trading ledger for the frozen XAU/USD "treasure-map" breakout/retest rule.**
+This is a **measurement instrument**, NOT a live trading system and NOT a profitability claim.
+
+Once per closed UTC session the bot:
+
+1. fetches the session's Dukascopy public 1-minute **XAU/USD bid/ask** quotes (no key, no account),
+2. loads the session's **map zones** from the public Telegram page `https://t.me/s/sabtenam_trade`
+   (parser ported from the research bundle, validated against all 24 published maps),
+3. runs the **frozen engine** (`engine.py` — byte-identical copy of the Round-6 research engine
+   `r6_engine.py`, sha256 `7a0e096d…`) for **exactly three frozen arms**:
+   - `LEADER` = `TIME_EXCLUDE_0004_ATR2.0` (the leading candidate)
+   - `INCUMBENT` = fixed $5 stop / $10 target, no filters (historical control)
+   - `TIME_EXCLUDE_0004` = hour filter only (lower-DOF alternative)
+4. appends rows to an **append-only JSONL ledger** (`ledger/candidates.jsonl`, `ledger/summary.jsonl`,
+   `ledger/status.jsonl`).
+
+The evidence gate (**≥100 prospective trades across ≥20 sessions**) is **NOT met**; the ledger is how
+it is measured. Nothing here connects to a broker, holds credentials, places orders or moves money.
+
+---
+
+## Hard boundaries (never violated by this code)
+
+- **NO account, NO broker, NO credentials, NO orders, NO money movement.** Public read-only data only
+  (Dukascopy candles; public Telegram web page). The code never asks for or stores keys/passwords.
+- **NO strategy changes, NO tuning, NO new variants.** The three arm dicts are frozen copies from
+  `frozen_tracking_set_round6.json` (§`frozen_spec.json`) and the spec hash is verified on every run —
+  a mismatch aborts (`exit 2`, `status:"spec_mismatch"`) unless `--force-spec` is passed (logged,
+  `spec_override:true` on every row of that run).
+- **NO profitability claims.** Train/validation/explore history is small-sample and mixed
+  (leader validation −1.30R/4). Research is closed (Round 6: no promotion).
+- **Never invent zones.** An unparseable or missing map is recorded as `map_parse_failed` /
+  `missing_map` in `status.jsonl` and the day stops — never a guessed zone, never a silent skip.
+- **Everything UTC.** The "session date" is the UTC calendar date of the quotes.
+- **Both `R` and `usd_per_oz`** are recorded per trade (the ATR sizing convention is still an open
+  question for the user: ATR stop averages 5.60 USD/oz vs fixed 5.00).
+
+---
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+
+# Score yesterday's closed session (fetches quotes + Telegram map live), append to ledger/:
+python3 -I run_daily.py
+
+# Score a specific date from the local cache only (no network):
+python3 -I run_daily.py --date 2026-12-15 --no-fetch --partial --backfill \
+    --price-dir tests/fixtures/price \
+    --zones-csv tests/fixtures/maps/map_zones_6773_2026-12-15.csv
+
+# Dry run: compute + print, write nothing:
+python3 -I run_daily.py --date 2026-12-10 --no-fetch --dry-run \
+    --price-dir tests/fixtures/price \
+    --zones-csv tests/fixtures/maps/map_zone_strength_2026-12-15.csv
+
+# Acceptance tests T1–T6 + manifest check:
+sh tools/run_acceptance.sh
+```
+
+### CLI flags (`run_daily.py`)
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--date YYYY-MM-DD` | yesterday UTC | trading session date (UTC calendar date of the quotes) |
+| `--no-fetch` | off | use local files only (no Dukascopy / Telegram network) |
+| `--dry-run` | off | compute and print, write nothing to the ledger |
+| `--force-spec` | off | continue even if the frozen spec/engine hash differs (logged on every row) |
+| `--partial` | off | score a session that is not closed yet (`is_partial:true`, `expected_finalization:"pending"`) |
+| `--recompute` | off | append a new version for an already-scored date (`supersedes` the previous run) |
+| `--backfill` | off | tag rows `backfill:true` — **never counted in the gate counter** |
+| `--price-dir` | `data/price` (env `PRICE_DIR`) | per-day quote CSVs `xauusd_1m_{bid,ask}_YYYY-MM-DD.csv` |
+| `--maps-dir` | `data/maps` (env `MAPS_DIR`) | parsed-map cache (`map_zones_*.csv`, `posts_*.json`, `html/`) |
+| `--zones-csv` | — | explicit zone CSV in the research bundle schema (takes priority) |
+| `--posts-json` | — | explicit Telegram posts snapshot JSON (parsed with `parse_map.py`) |
+| `--ledger-dir` | `ledger/` (env `LEDGER_DIR`) | append-only output directory |
+| `--state` | `state.json` (env `STATE_PATH`) | small run bookkeeping file |
+| `--spec` | `frozen_spec.json` | frozen spec file (hash-pinned) |
+| `--log-json` | off | also print `LEDGER_JSON {...}` summary lines (scheduler log backup) |
+
+Exit codes: `0` success **or** a recorded data miss (`missing_quotes / missing_map / map_parse_failed /
+partial_only` are ledger rows, not crashes); `2` spec mismatch; `1` unexpected error (also recorded as an
+`error` status row when possible).
+
+### Pipeline & guards (`run_daily.py`)
+
+1. **Resolve the session date & guards.** Quotes missing → `status:"missing_quotes"`, exit 0. Fewer than
+   300 usable minutes on a non-partial run → `missing_quotes`. A session whose quote file ends before
+   19:00Z (the earliest natural early close in the research data is 19:44Z) is **not closed** →
+   `status:"partial_only"` unless `--partial` is given. Short days (1,000–1,319 bars) are scored normally
+   and flagged `short_session:true`.
+2. **Load quotes** via `fetch_quotes.py` (Dukascopy via `dukascopy-python==7.0.0`, cached per day, atomic
+   write, SHA-256 + rows + first/last UTC recorded in the ledger).
+3. **Load the day's map zones** in this priority order: `--zones-csv` → canonical day cache
+   `map_zones_day_<date>.csv` → `--posts-json` → `posts_<date>.json` snapshot → cached zone CSVs in
+   `--maps-dir` → saved HTML in `<maps-dir>/html/` → live public Telegram page (`?before=` pagination,
+   saved as evidence). The parser applies the validated day→map selection rule (see below).
+4. **Validate the frozen spec** (`frozen_spec.json`): arm dicts, costs, engine sha256, spec sha256.
+5. **Run the 3 arms** with the frozen engine for that single date:
+   `candidates()` + `simulate(..., slip=0.20, fee=0.10, gap_mode="fixed", entry_delay=0)`.
+6. **Append to the ledger** — see schema below; idempotent; append-only; lockfile guard.
+7. Print one line per arm:
+   `2026-12-15 LEADER n=0 total_R=0.00 | INCUMBENT n=1 total_R=-1.06 | TIME_EXCLUDE_0004 n=0 total_R=0.00`.
+
+### Idempotency
+
+Key = `(trade_date)`. Re-running a date with identical inputs writes **zero** rows and prints
+`already scored`. A partial run is automatically superseded by the final full-day run (`version` +1,
+`supersedes:<run_id>`); any other re-score needs `--recompute` (still append-only: a new version row,
+history untouched). A crash after appending `candidates.jsonl` still bumps the version on retry.
+
+---
+
+## Ledger schema (`xau_paper_ledger/v1`)
+
+`ledger/candidates.jsonl` — one row per (trade_date, arm, max-strength zone candidate):
+
+```json
+{"schema":"xau_paper_ledger/v1","run_utc":"2026-12-15T13:52:42Z","run_id":"2026-12-15-v1","version":1,
+ "trade_date":"2026-12-15","arm":"INCUMBENT","backfill":true,"is_partial":true,
+ "expected_finalization":"pending","supersedes":null,
+ "map_id":"6773","map_post_time_utc":"2026-12-14T23:16:18+00:00",
+ "zone_index":18,"zone_low":3693.0,"zone_high":3694.0,"strength":"max","side":"buy",
+ "stage":"signal","reason_detail":null,
+ "touch_utc":"2026-12-15T02:34:00+00:00","break_utc":"2026-12-15T03:10:00+00:00",
+ "fire_utc":"2026-12-15T03:13:00+00:00","entry_utc":"2026-12-15T03:14:00+00:00",
+ "exit_utc":"2026-12-15T03:54:00+00:00",
+ "entry":3696.515,"exit":3691.315,"stop":3691.515,"target":3706.515,
+ "stop_dist":5.0,"tp_dist":10.0,"atr14_signal":2.249,"spread_entry":0.405,"entry_delay_min":0,
+ "R":-1.06,"usd_per_oz":-5.3,"exit_reason":"stop","map_posted_after_session_start":false,
+ "inputs":{"bid_sha256":"…","ask_sha256":"…","bid_rows":459,"ask_rows":459,
+           "first_utc":"2026-12-15T00:00:00+00:00","last_utc":"2026-12-15T07:38:00+00:00",
+           "zones_sha256":"…","zones_rows":45,"max_zones":6,"map_ids":["6773"],"…":"…"},
+ "inputs_hash":"…","engine_sha256":"7a0e096d…","spec_sha256":"…","spec_override":false,
+ "protocol_ref":"protocol_round6.json","code_version":"git:…"}
+```
+
+- `stage` = `signal` for a filled candidate, otherwise the frozen engine's own reason label
+  (`no_touch, touch_no_break, break_no_retest, retest_no_confirm, invalidated_deep, filtered_time,
+  filtered_spread, filtered_drift, filtered_drift_zero, filtered_drift_undefined, filtered_no_atr,
+  filtered_open, overlap_suppressed, no_next_minute`) — copied from the engine, never invented.
+- Candidate rows are the **max-strength** (`strength == "max"`) zones the frozen rule trades.
+- Extra context for later paper-only research: `touch_utc`, `break_utc`, `fire_utc`, `atr14_signal`,
+  `spread_entry`, `map_posted_after_session_start`.
+
+`ledger/summary.jsonl` — one row per (trade_date, arm): `n, total_R, mean_R, median_R, win_pct,
+maxDD_R, total_usd_per_oz, cum_n, cum_total_R, cum_sessions, gate_progress{…}` plus run metadata.
+
+`ledger/status.jsonl` — one row per run / incident: `status ∈ {ok, missing_quotes, missing_map,
+map_parse_failed, spec_mismatch, partial_only, error}`, `message`, `input_paths`, and (for map
+failures) `raw_text_snippet` — a missed day stays visible forever.
+
+`ledger/snapshots/<date>_v<k>.json` — input hashes + map-selection provenance for the run.
+`ledger/README.md` — 20-line reading guide. The **evidence gate** counter lives in `summary.jsonl`:
+`gate_progress.prospective_trades_since_2026_12_15` / `..._sessions_since_2026_12_15` count only rows
+with `backfill:false` (and final, not partial) for `trade_date >= 2026-12-15`.
+
+---
+
+## Map parsing and the day→map selection rule (`parse_map.py`)
+
+Ported from the research bundle's `v2_bundle/code/build_map_zones.py` (Persian-digit normalisation,
+gold section only — the EUR/USD section after «یورو» is never parsed, zone-range regex
+`(\d{3,5})\s*[-–—]\s*(\d{3,5})`, trailing 🔵/🔴 markers → `strength`, CSV columns identical to the
+bundle). It reproduces **all 24 published maps (936 zones) field-for-field**.
+
+A day can have several map posts (reposts, full revisions, lower-range continuation posts). The rule
+below was validated against **all 20 published day→map assignments** in the Round-6 engine:
+
+1. Candidate posts = gold map posts whose header date («مورخ … (دوشنبه ۱۴ دسامبر)» or a Jalali date)
+   resolves to that trading date; a continuation post without a date inherits the latest map date.
+   Dated formal headers that parse to zero zones are kept as map posts so they surface as
+   `map_parse_failed`, never as a silent `missing_map`.
+2. Exact content duplicates (hash of sorted `(zone_index, low, high, strength)`) are dropped, keeping
+   the earliest post (5992≡5986, 6570≡6487).
+3. If the latest remaining post is a full/complete revision («تمام» / «کامل» / «همه‌ی خطوط») it replaces
+   earlier posts (2026-11-11 → `[5280]`).
+4. Otherwise the remaining posts are unioned (2026-12-04 → `[5986, 6020]`).
+5. A selected map contributing zero `max` zones cannot change the frozen strategy and is dropped when
+   another selected map has `max` zones (2026-12-10 → `[6487]`; the 6563 continuation has no max
+   zones — including it would have produced a phantom trade), and *is* dropped by (5).
+
+`strength == "max"` comes from the 🔴 marker; the frozen rule only trades red/max zones
+(`strength: "max"` in the arm dicts).
+
+---
+
+## Scheduling on Railway (the requested platform)
+
+The bot is a **cron service**: one run per closed session, then exit (Railway cron expects the process
+to exit; it skips a run if the previous one is still running).
+
+Files: `Dockerfile` (python:3.11-slim + `dukascopy-python==7.0.0`), `railway.json`
+(`cronSchedule: "30 0 * * *"` UTC, `restartPolicyType: NEVER`, `builder: DOCKERFILE`),
+`scheduler/entrypoint.sh` (seeds an empty ledger volume from the committed backfill ledger once, then
+`python -I /app/run_daily.py --log-json`, default date = yesterday UTC).
+
+Deploy (dashboard or CLI):
+
+1. Create a Railway project from this GitHub repo (`ah9mohammad-netizen/XAUTrader`,
+   branch `arena/bff49c21-gold-scalp` or `main` after merge). Railway builds the `Dockerfile` and reads
+   `railway.json` → Service Settings → **Cron Schedule** `30 0 * * *` (UTC), Start Command
+   `sh scheduler/entrypoint.sh`.
+2. Attach a **Volume** mounted at `/data` (Variables: `PRICE_DIR=/data/price`, `MAPS_DIR=/data/maps`,
+   `LEDGER_DIR=/data/ledger`, `STATE_PATH=/data/state.json`) so the append-only ledger and the price/map
+   cache survive between runs. Without a volume the ledger resets every run (the entrypoint re-seeds
+   the backfill ledger), so a volume is **required** for a durable prospective ledger.
+3. No variables/secrets are needed. Schedule `30 0 * * *` scores the session that closed yesterday
+   UTC (Dukascopy finalises it within minutes after 00:00Z; 00:30Z is the design-note recommendation).
+4. Manual run / first deploy test: `railway run python -I run_daily.py --date 2026-12-15 --no-fetch …`
+   or trigger the service once; then check `ledger/summary.jsonl` on the volume and the Railway logs
+   (each run prints 3 arm lines + one `run_id=…` line + `LEDGER_JSON` lines).
+5. Monday-to-Friday quiet weekends: Saturday/Sunday runs score Friday/Saturday, find no map (the
+   channel publishes the gold map Sun–Thu evenings), and append one `missing_map` status row each —
+   visible, harmless, no trade. The bot never silently skips.
+
+Alternatives (not the default): plain cron (`scheduler/cron.example`), GitHub Actions
+(`scheduler/github-actions.example.yml`). `scheduler/README.md` documents the options.
+
+> Railway note: config-as-code (`railway.json`/`railway.toml`) still works for existing services until
+> 2027-01-01; the cron schedule and start command can always be set in the dashboard instead.
+> A volume at `/data` is the only state that matters.
+
+---
+
+## Acceptance tests (T1–T6) — results 2026-12-15
+
+`sh tools/run_acceptance.sh` (stdlib `unittest`, 42 tests, ~7 s). Full outputs: `docs/ACCEPTANCE_TESTS.md`.
+
+| Test | What it proves | Result |
+|---|---|---|
+| **T1** engine reproduction | frozen engine + frozen arm dicts reproduce the published Round-6 extended-train trades **trade-for-trade** | **PASS** — LEADER n=10 +13.3348R; INCUMBENT n=13 +4.2200R; TIME_EXCLUDE_0004 n=10 +7.4000R (also validation & explore) |
+| **T2** single-day reproduction | 2026-12-15 partial (00:00–07:38Z, map 6773) through the real CLI | **PASS** — LEADER n=0; INCUMBENT n=1 −1.06R (buy z18, entry 03:14Z, stop 03:54Z); TIME_EXCLUDE_0004 n=0 |
+| **T3** backfill (12 sessions) | 2026-12-01..04, 12-07..11, 12-14 + 12-15 partial through the CLI | **PASS** — day totals equal `variants_validation_r6.csv`, `variants_explore_dec07_14_r6.csv`, `prospective_dec15_partial_round6.json`; all rows `backfill:true`, gate counter stays 0 |
+| **T4** idempotency | double run → 0 new rows, exit 0 | **PASS** (+ recompute appends `supersedes`, partial→final supersedes, lockfile guard) |
+| **T5** failure modes | missing price, missing map, unparseable map, non-closed session, spec drift, dry-run | **PASS** — exactly one `status.jsonl` row each, exit 0 (`spec_mismatch` exit 2), no crash |
+| **T6** manifest & append-only | `SHA256SUMS` over the repo; ledger append-only | **PASS** — `python3 tools/make_manifest.py --check` OK; re-runs append bytes, never rewrite |
+
+### What the backfill ledger says (NOT prospective evidence)
+
+Backfill of the 11 published sessions (all rows `backfill:true`, excluded from the gate counter):
+LEADER 7 trades / 11 sessions, total −0.7707R (−18.88 USD/oz); INCUMBENT 17 trades, −0.02R;
+TIME_EXCLUDE_0004 7 trades, +7.58R. Per-day LEADER: 12-02 +0.7797, 12-03 −2.0767, 12-09 +1.5570,
+12-10 −1.0307, all other days 0 (incl. the 12-15 partial). These reproduce the published
+validation/explore numbers exactly (`variants_validation_r6.csv`, `variants_explore_dec07_14_r6.csv`).
+**The gate is not met and no profitability is claimed.**
+
+---
+
+## Repo layout
+
+```
+xau_paper_ledger/ (this repo root)
+  README.md                  this file
+  frozen_spec.json           3 frozen arm dicts + engine sha + protocol refs (hash-pinned)
+  engine.py                  byte-identical copy of r6_engine.py (sha256 7a0e096d…)
+  run_daily.py               CLI orchestrator
+  fetch_quotes.py            Dukascopy 1m XAU/USD bid/ask fetch + day cache
+  parse_map.py               Telegram map parser + validated day→map selection rule
+  ledger/                    append-only outputs (committed): candidates.jsonl, summary.jsonl,
+                             status.jsonl, README.md, snapshots/
+  tests/                     T1–T6 acceptance tests (stdlib unittest) + fixtures
+  scheduler/                 entrypoint.sh (Railway), cron.example, railway.toml.example,
+                             github-actions.example.yml, README.md
+  docs/                      design note, Round-6 report, handoff, frozen tracking set, protocol,
+                             NEXT_AGENT_PROMPT, ACCEPTANCE_TESTS.md
+  tools/                     make_manifest.py (SHA256SUMS), run_acceptance.sh
+  Dockerfile, railway.json   Railway cron deployment
+  requirements.txt           dukascopy-python==7.0.0
+  SHA256SUMS                 manifest of every tracked file
+```
+
+## Data facts relied on
+
+- Price files: `xauusd_1m_{bid,ask}_{YYYY-MM-DD}.csv`, columns `timestamp_utc,open,high,low,close,volume`,
+  one row per minute (1,380 rows for a normal day; 1,180–1,320 on early-close days).
+- Dukascopy XAU-USD is an **OTC spot proxy**, not Eplanet/MT5 and not futures; candles are public and
+  need no credentials.
+- The map post is published the previous evening UTC (~21:40–23:45Z); a zone cannot be traded before
+  `map_post_time_utc` (the engine enforces `t < pub`).
+- The research bundle (`_reference/` in the workspace archive) is preserved unchanged outside this repo.
+
+## Who this is for / what happens next
+
+- The ledger accumulates prospective rows; the gate counter in `summary.jsonl` tracks
+  ≥100 prospective trades / ≥20 prospective sessions. **No paper bot → real orders until the gate is met
+  AND the user reviews execution explicitly.**
+- Open question for the user: settle the ATR sizing convention (both `R` and `usd_per_oz` are logged).
+- Known caveats kept visible: the leader's train margin is 2 trade flips (Nov 17 / Nov 24); validation
+  −1.30R/4; explore +0.53R/3 but −6.63 USD/oz; ATR stop avg 5.60 USD/oz vs fixed 5.00.

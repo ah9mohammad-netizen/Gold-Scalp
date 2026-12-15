@@ -1,0 +1,191 @@
+{
+  "round": 6,
+  "declared_at_utc": "2026-12-15T08:16:50Z",
+  "protocol_sha256_predeclare": "634d391ff5884b9417a11ea7d5f7a7b155da53e9ab6bb5f20d2c84221042c7d9",
+  "objective": "Round 6 research: predeclare and test five low-DOF refinements of the frozen round-5 tracking set on the extended 10-session train ONLY: (H1) STRUCT_STOP_2.0 - start-anchored structural stop at the retest-phase extreme with tp_mult 2.0; (H2) SPREAD_EXCLUDE_0.60 - entry-time spread > 0.60 USD/oz filter as a principled substitute for the 00-03 UTC hour ban; (H3) the ATR2.0_DRIFT low-DOF combination (hour ban + ATR2.0 + 4h drift); (H4) BREAKEVEN_1R - move stop to entry after +1R favourable excursion; (H5/A) report-only ATR stop-distance cap at 8.0 USD/oz on the leading candidate; (H5/B) report-only fixed-kill 30-minute time stop. Ranking by robustness_min_total_R on the 12-cell stress grid; session-clustered MC (B=5000); no selection on validation/explore/prospective.",
+  "engine": {
+    "base": "r6_engine.py = r5_engine.py (verified port) + struct sl_mode + t_index for break_bar lookup; no other semantic change.",
+    "port_verification": "Before any round-6 variant scoring, the copied engine must reproduce round-5 published extended-train numbers trade-for-trade for the carried variants (INCUMBENT n=13 total 4.220R; TIME_EXCLUDE_0004 n=10 total 7.400R; TIME_EXCLUDE_0004_ATR2.0 n=10 total 13.3348R; ATR_STOP_2.0 n=13 total 10.1784R).",
+    "price_source": "Dukascopy Bank public 1m bid/ask candles XAU-USD in the authoritative v2 bundle + the round-5 fetched days (Nov 17/23/24 full; Dec 15 partial 00:00-07:38Z). No new price fetch this round."
+  },
+  "partitions": {
+    "train_extended": [
+      "2026-11-11",
+      "2026-11-17",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-30"
+    ],
+    "validation": [
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04"
+    ],
+    "explore_known": [
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-14"
+    ],
+    "prospective": "2026-12-15 map 6773 and future maps; scored once at session close, never tuned.",
+    "selection_partition": "train_extended ONLY. Validation / explore / prospective are report-only and must NOT influence selection."
+  },
+  "variants_predeclared": {
+    "INCUMBENT": {
+      "role": "control",
+      "deltas": {}
+    },
+    "TIME_EXCLUDE_0004": {
+      "role": "lower_dof_alternative",
+      "deltas": {
+        "entry_hour_exclude": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "TIME_EXCLUDE_0004_ATR2.0": {
+      "role": "current_leading_candidate",
+      "deltas": {
+        "entry_hour_exclude": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "sl_mode": "atr",
+        "atr_k": 2.0,
+        "tp_mult": 2.0
+      }
+    },
+    "ATR_STOP_2.0": {
+      "role": "carried_promoted",
+      "deltas": {
+        "sl_mode": "atr",
+        "atr_k": 2.0,
+        "tp_mult": 2.0
+      }
+    },
+    "DIR_4H_DRIFT": {
+      "role": "carried_promoted",
+      "deltas": {
+        "require_4h_drift_align": true
+      }
+    },
+    "TIME_EXCLUDE_0004_DRIFT": {
+      "role": "carried_promoted",
+      "deltas": {
+        "entry_hour_exclude": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "require_4h_drift_align": true
+      }
+    },
+    "FILTER_SPREAD_0.60": {
+      "role": "carried",
+      "deltas": {
+        "spread_max": 0.6
+      }
+    },
+    "STRUCT_STOP_2.0": {
+      "role": "H1_new",
+      "deltas": {
+        "sl_mode": "struct",
+        "tp_mult": 2.0
+      }
+    },
+    "SPREAD_EXCLUDE_0.60": {
+      "role": "H2_new",
+      "deltas": {
+        "spread_max": 0.6
+      }
+    },
+    "TIME_EXCLUDE_0004_ATR2.0_DRIFT": {
+      "role": "H3_low_dof_combo",
+      "deltas": {
+        "entry_hour_exclude": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "sl_mode": "atr",
+        "atr_k": 2.0,
+        "tp_mult": 2.0,
+        "require_4h_drift_align": true
+      }
+    },
+    "TIME_EXCLUDE_0004_ATR2.0_BREAKEVEN_1R": {
+      "role": "H4_new",
+      "deltas": {
+        "entry_hour_exclude": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "sl_mode": "atr",
+        "atr_k": 2.0,
+        "tp_mult": 2.0,
+        "breakeven_at_R": 1.0
+      }
+    }
+  },
+  "definitions": {
+    "struct_stop": "sl_mode=struct: stop level = the retest-phase extreme on 1m MIDPOINTS from the break bar (inclusive) through the fire bar (inclusive): min low for buys, max high for sells. stop distance = |entry - level| after the standard adverse slip applied to entry; if distance <= 0 the signal is suppressed as filtered_no_struct (none expected on train). target = tp_mult * stop distance (tp_mult = 2.0). R = net USD/oz / stop distance, identical to the ATR family.",
+    "spread_rule": "spread_max=0.60: identical to the carried FILTER_SPREAD_0.60 - the (ask-open minus bid-open) at the entry bar; if > 0.60 USD/oz the signal is suppressed filtered_spread. H2 is the same rule applied standalone (SPREAD_EXCLUDE_0.60), testing whether the hour ban is a proxy for rollover spreads.",
+    "combo": "TIME_EXCLUDE_0004_ATR2.0_DRIFT = union of the three predeclared filters (hour ban 00-03 UTC, ATR2.0 stop, 4h drift alignment).",
+    "breakeven": "breakeven_at_R=1.0: intra-trade on the entry-minute sequence, once the favourable excursion reaches >= 1.0 x stop distance from entry (measured on midpoint or side-specific high/low: for buys the max 'high' of the side-specific bar >= entry + sl; for sells min 'low' <= entry - sl), the stop level is moved to the entry price (excluding costs). If the bar hits both the original stop and the breakeven trigger the original stop wins (conservative: stop-first ambiguity applies). After triggering, the stop stays at entry; a later touch at entry closes the trade at entry, giving R = -cost/stop (approximately -fee/sl). Applies on top of the round-5 ATR2.0 leader; one knob only (the trigger level 1R).",
+    "atr_cap_report_only": "H5/A descriptive only (not a new selected variant): for the leading candidate, report the distribution of ATR stop distances and the train totals with stops capped at 8.0 USD/oz. Not eligible for promotion this round.",
+    "kill_30m_report_only": "H5/B descriptive only: fixed 30-minute time stop applied to the leading candidate's trades (entry bar + 30 minutes -> close at the market on that minute if neither stop nor target hit). Not eligible for promotion this round.",
+    "stress_grid": "Identical to round 5: latency {0,1,2} min x fill {fixed, bar_extreme} x cost {base: slip 0.20 + fee 0.10, doubled: slip 0.40 + fee 0.20} = 12 cells; gap_open reported as diagnostic only.",
+    "simulation": "Identical to round 5 (one position at a time; overlap_suppressed; stop-first ambiguity; session-end close; entry next-minute market fill +/- adverse slip; R = ((xp - entry)*dir - fee)/sl)."
+  },
+  "selection_rule": {
+    "eligibility": "base/fixed/lat0 on extended train: n >= 8 AND sessions >= 5 AND maxDD >= -5.0R.",
+    "primary_metric": "robustness_min_total_R = min over the 12 stress-grid cells of total R on the extended train.",
+    "tie_break": "mean total R across the 12 cells (desc), then excl-best base/fixed/lat0 (desc).",
+    "promotion_rule": "A round-6 variant replaces TIME_EXCLUDE_0004_ATR2.0 as leading candidate only if ALL: (1) robustness_min_total_R exceeds the leader's by >= +1.0R; (2) excl-best > 0; (3) session-clustered 95% CI upper > 0; (4) MC P(total R > 0) >= leader's + 5pp; (5) eligible, predeclared, and its mechanism is not a single-trade flip on the train sample.",
+    "note": "All 11 predeclared variants are scored and reported. Nothing is re-selected on validation/explore/prospective; those are reported for transparency only."
+  },
+  "sharpe_layer": {
+    "per_trade_sharpe": "mean(R)/std(R) population std on base/fixed/lat0.",
+    "psr": "Probabilistic Sharpe Ratio against benchmark 0 (Bailey & Lopez de Prado) with skew/kurtosis adjustment.",
+    "dsr": "Deflated Sharpe Ratio, N = 11 predeclared variants this round."
+  },
+  "monte_carlo": {
+    "B_min": 5000,
+    "method": "Session-clustered bootstrap: resample the 10 extended-train sessions with replacement including zero-trade sessions; a drawn empty session contributes 0R.",
+    "report": "P(total R > 0), 5th/50th/95th percentiles of total R, mean R, max DD, excl-best; plus entry-jitter/cost-resample stress MC for finalists."
+  },
+  "reporting": [
+    "per-session R for every variant",
+    "total excluding best session",
+    "session-clustered bootstrap 95% CI on mean R",
+    "Sharpe / PSR / DSR for finalists",
+    "MC B>=5000",
+    "per-cell stress matrix",
+    "funnels + suppressed reasons",
+    "explicit list of what did NOT change and why"
+  ],
+  "preserve": [
+    "INCUMBENT spec unchanged",
+    "v2 source bundle unchanged",
+    "round-3/4/5 protocol, frozen, report files untouched",
+    "frozen_tracking_set_round5.json remains the reference tracking set unless promotion occurs"
+  ],
+  "safety": "Dukascopy 1m OTC proxy only. No credentials, accounts, orders or paper bot. No selection on test partitions. Negative expectancy is research progress, never profit."
+}

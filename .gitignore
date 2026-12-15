@@ -1,0 +1,11 @@
+# runtime caches (regenerated; keep the repo lean)
+data/price/
+data/maps/
+state.json
+logs/
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+# OS noise
+.DS_Store

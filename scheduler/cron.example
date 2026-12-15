@@ -1,0 +1,7 @@
+# Plain-cron alternative (Linux/macOS, no Docker). UTC only.
+# One run per day at 00:30 UTC scores the session that closed yesterday UTC.
+# `-I` = isolated mode: no PYTHONPATH/site surprises, cwd-independent (run_daily adds its own dir).
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+CRON_TZ=UTC
+30 0 * * * cd /opt/xau_paper_ledger && python3 -I run_daily.py --log-json >> logs/run.log 2>&1

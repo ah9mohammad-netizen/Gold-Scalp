@@ -1,0 +1,39 @@
+{
+ "schema": "xau_paper_ledger/v1",
+ "run_utc": "2026-12-15T13:54:20Z",
+ "run_id": "2026-12-02-v1",
+ "trade_date": "2026-12-02",
+ "inputs": {
+  "bid_sha256": "d80447d427df7e9a95cacd23ebe376a2e70e907b67d5e4a3fd3091f988e1989e",
+  "ask_sha256": "edd68d5b2abcee9deb541ce5cda6b991918d1cfb6e4e3f0d01de6228d4b46323",
+  "bid_rows": 1380,
+  "ask_rows": 1380,
+  "first_utc": "2026-12-02T00:00:00+00:00",
+  "last_utc": "2026-12-02T23:59:00+00:00",
+  "zones_sha256": "ba0808ad02fde29d1b4555733d29ded9abadea92082aa45c28b5a2b44bc9e626",
+  "zones_rows": 34,
+  "max_zones": 4,
+  "map_ids": [
+   "5880"
+  ],
+  "bid_file": "xauusd_1m_bid_2026-12-02.csv",
+  "ask_file": "xauusd_1m_ask_2026-12-02.csv",
+  "map_origin": "zones_csv:map_zone_strength_2026-12-15.csv"
+ },
+ "inputs_hash": "f067001894d64313566b66299c3b834116f3220468d340d5dd7bdc868b15a1ef",
+ "map_selection": {
+  "selected": [
+   "5880"
+  ],
+  "origin": "zones_csv:map_zone_strength_2026-12-15.csv",
+  "sources": [
+   {
+    "path": "tests/fixtures/maps/map_zone_strength_2026-12-15.csv",
+    "sha256": "4487673fe460a6faf73cdec7205ee4cf370448fa2a3defad9c55d9ef36155786"
+   }
+  ],
+  "dropped_duplicates": [],
+  "replaced_by_full_revision": [],
+  "dropped_no_max": []
+ }
+}

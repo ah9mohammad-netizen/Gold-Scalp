@@ -1,0 +1,7 @@
+day,map,zone,strength,stage
+2026-12-15,6773,5,max,no_touch
+2026-12-15,6773,7,max,no_touch
+2026-12-15,6773,14,max,no_touch
+2026-12-15,6773,18,max,signal
+2026-12-15,6773,21,max,break_no_retest
+2026-12-15,6773,43,max,no_touch
