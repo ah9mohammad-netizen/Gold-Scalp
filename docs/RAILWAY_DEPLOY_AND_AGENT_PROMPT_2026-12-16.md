@@ -30,10 +30,11 @@ Three facts to remember before you start:
 
 1. Open <https://railway.com> → **New Project** → **Deploy from GitHub repo**.
 2. Pick `ah9mohammad-netizen/Gold-Scalp` (authorise the Railway GitHub app if prompted).
-3. Let the service be created (it gets a name like `Gold-Scalp`). Open the service →
-   **Settings → Source**:
-   - **Branch / deploy trigger branch** = `arena/bff49c21-gold-scalp`
-     (not `main`).
+3. Let the service be created (it gets a name like `Gold-Scalp`). If the creation flow asked
+   for a branch and you picked `main`, the first build will fail or be useless — `main` has no
+   code — just switch the branch now and redeploy. Open the service → **Settings → Source**
+   (the connected-repo section):
+   - **Deploy trigger branch** = `arena/bff49c21-gold-scalp` (not `main`).
    - Leave **autodeploy** on (every push to that branch redeploys; redeploys never touch the
      volume and cannot corrupt the ledger — rows are append-only and same-input re-runs are no-ops).
 
