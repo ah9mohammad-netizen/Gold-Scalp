@@ -189,7 +189,7 @@ specific date, temporarily override the **Custom Start Command**, press **Deploy
 | Situation (status row) | What to do |
 |---|---|
 | Pending 2026-12-15 finalization, or any **missed day** | Start Command `sh scheduler/entrypoint.sh --date 2026-12-15` → Deploy → trigger run. Full day, **no** `--backfill`, **no** `--partial`. Idempotent if already done. |
-| `partial_only` (the cached quote file for that date stops before 19:00Z) | Re-fetch the day first: Start Command `/bin/sh -c "python3 -I /app/fetch_quotes.py --date <DATE> --price-dir /data/price --overwrite && sh scheduler/entrypoint.sh --date <DATE>"` → Deploy → trigger run. |
+| `partial_only` (the cached quote file for that date stops before 19:00Z) | A cached partial file is never overwritten automatically, so refresh it first: set Start Command to `python3 -I /app/fetch_quotes.py --date <DATE> --price-dir /data/price --overwrite` → Deploy → trigger run (prints the row counts/last UTC); then set Start Command to `sh scheduler/entrypoint.sh --date <DATE>` → Deploy → trigger run; then restore `sh scheduler/entrypoint.sh` → Deploy. |
 | `missing_map` (map post not found on the fetched Telegram pages) | Re-run with more pages: `sh scheduler/entrypoint.sh --date <DATE> --telegram-pages 8`. If the channel really published no map for that date, the row stays `missing_map` — do **not** invent zones. |
 | `missing_quotes` (Dukascopy fetch failed) | Re-run the date (quotes are re-fetched automatically when the file is absent). |
 | `map_parse_failed` | Read the `message`/snippet in the `status.jsonl` row; the Telegram page format may have changed — do not patch the parser to force a trade. |
