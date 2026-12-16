@@ -223,6 +223,12 @@ Alternatives (not the default): plain cron (`scheduler/cron.example`), GitHub Ac
 > Railway note: config-as-code (`railway.json`/`railway.toml`) still works for existing services until
 > 2027-01-01; the cron schedule and start command can always be set in the dashboard instead.
 > A volume at `/data` is the only state that matters.
+>
+> **Step-by-step walkthrough (2026-12-16): `docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md`** —
+> first deploy + first prospective run, how to fetch the ledger from the volume
+> (`railway volume files download /ledger ./x`), a read-only gate-progress snippet, a paste-ready
+> prompt for the next agent that checks new performance data (no tuning), and the (later, separate)
+> real-trading phase checklist.
 
 ---
 

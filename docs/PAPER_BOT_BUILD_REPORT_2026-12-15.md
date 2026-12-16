@@ -20,7 +20,7 @@ credentials, no orders, no tuning, no new variants.** Evidence gate **NOT met** 
 | `tests/` | T1–T6 acceptance suite (`unittest`, stdlib only) + fixtures (42 price CSVs, 2 map CSVs, 30 published files, 1 posts snapshot) |
 | `Dockerfile`, `railway.json`, `scheduler/` | Railway cron service (00:30 UTC daily), entrypoint, plus cron / GitHub Actions alternatives |
 | `tools/` | `make_manifest.py` (SHA256SUMS), `run_acceptance.sh` |
-| `SHA256SUMS` | manifest of every tracked file (126 files) |
+| `SHA256SUMS` | manifest of every tracked file (127 files) |
 | `docs/` | design note, Round-6 report, handoff, frozen tracking set, protocol, prompt + `ACCEPTANCE_TESTS.md` (this build's test log) |
 | `README.md` | boundaries, CLI, ledger schema, map rule, scheduling, acceptance results |
 
@@ -32,7 +32,7 @@ fee=0.10, gap_mode="fixed", entry_delay=0)` for the 3 arms → append ledger row
 
 ## 2. Acceptance tests T1–T6 — all PASS
 
-`sh tools/run_acceptance.sh` → `Ran 42 tests in ~7 s — OK` + `SHA256SUMS OK (126 files)`.
+`sh tools/run_acceptance.sh` → `Ran 42 tests in ~7 s — OK` + `SHA256SUMS OK (127 files)`.
 Full captured outputs: `docs/ACCEPTANCE_TESTS.md`.
 
 | Test | What it proves | Result |
