@@ -1,5 +1,5 @@
 XAU/USD Treasure-Map Research — START HERE (Latest Status Index)
-Last updated: 2026-12-15 (UTC), paper-ledger build (daily ledger v1 built, backfilled, 42/42 acceptance tests; leader TIME_EXCLUDE_0004_ATR2.0 unchanged; evidence gate NOT met: 0 prospective trades)
+Last updated: 2026-12-16 (UTC), Railway deployment walkthrough + next-agent performance-review prompt (docs only; leader TIME_EXCLUDE_0004_ATR2.0 unchanged; evidence gate NOT met: 0 prospective trades)
 Maintainer rule: append dated update entries; preserve prior updates/raw data.
 
 
@@ -26,6 +26,12 @@ Current state — 2026-12-15 (after the paper-ledger build)
 
 
 Latest dated update
+2026-12-16 — Railway deployment walkthrough, ledger data retrieval, next-agent prompt, real-trading roadmap (docs only; no strategy change)
+Folder: https://drive.google.com/drive/folders/1DQYfkzyPWatjnswa3yA3ZCyoU539kTZr
+Repo: https://github.com/ah9mohammad-netizen/Gold-Scalp (branch arena/bff49c21-gold-scalp)
+New doc: docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md (same file in the folder)
+Result: step-by-step Railway guide (deploy from branch arena/bff49c21-gold-scalp → Dockerfile auto-detected; Settings: Start Command `sh scheduler/entrypoint.sh`, Cron Schedule `30 0 * * *` UTC, Restart Policy Never; Volume mounted at /data; first run = closed 2026-12-15 re-score, no --backfill/--partial → supersedes the partial v1 and is the first prospective row; runbook for missed/partial days); how to fetch the performance data (`LEDGER_JSON` lines in the logs; `railway volume files download /ledger ./x`; `railway volume browse /`; a read-only gate-progress snippet); a paste-ready read-only prompt for the next agent to CHECK new ledger data against the evidence gate (no tuning, no new arms, no profitability claims); a checklist for the LATER real-trading phase (the user's stated next phase: only after the gate is met AND the user explicitly reviews execution — nothing live now, no broker, no credentials). Manifest refreshed (127 files); 42/42 acceptance tests still PASS. Evidence gate NOT met (0 prospective trades / 0 prospective sessions); no paper bot → real orders.
+
 2026-12-15 — Paper ledger v1 built: daily measurement instrument, backfilled, 42/42 acceptance tests — gate NOT met, no orders
 Folder: https://drive.google.com/drive/folders/1DQYfkzyPWatjnswa3yA3ZCyoU539kTZr
 Repo: https://github.com/ah9mohammad-netizen/Gold-Scalp (branch arena/bff49c21-gold-scalp)
