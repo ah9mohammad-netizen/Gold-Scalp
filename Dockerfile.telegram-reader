@@ -1,0 +1,12 @@
+# Dedicated image for the always-on, read-only Telegram reader.
+# Build context is the repository root; this does not replace Dockerfile / railway.json
+# used by the scheduled paper-ledger service.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DATA_ROOT=/data
+
+WORKDIR /app
+COPY telegram_reader_bot/bot.py /app/bot.py
+CMD ["python", "/app/bot.py"]

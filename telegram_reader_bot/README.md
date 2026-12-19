@@ -18,13 +18,15 @@ The ledger is read from `/data/ledger`; maps and cached quote files are read fro
 ## Deploying on Railway
 
 1. Create a **separate Telegram bot** with Telegram's BotFather. Keep its token private; do not put it in Git, Colab output, or chat. This interface uses long polling, so use a dedicated token rather than sharing a token with another webhook/polling integration.
-2. Add a Railway service from the current repository/branch. Set its **Root Directory** to `/telegram_reader_bot` (or configure the Dockerfile path to `telegram_reader_bot/Dockerfile`). Use the Dockerfile builder.
-3. Attach the existing paper-ledger volume at mount path `/data`, if Railway allows that volume to be mounted by this service. Do not detach, recreate, or change the existing ledger volume.
-4. Set these service variables in Railway's private Variables panel:
+2. Add a **separate Railway service** from the current repository/branch. Leave Root Directory at its default repository root. Do not deploy this as the daily ledger service.
+3. For this reader service set Build → Builder = Dockerfile and Dockerfile Path = `Dockerfile.telegram-reader`. Set Deploy → Custom Start Command = `python /app/bot.py`, clear Cron Schedule, and choose an always-on restart policy such as On Failure. The optional Config-as-Code file is `railway.telegram-reader.json`; do not select the existing `railway.json`, which belongs to the daily ledger service and has its own cron configuration.
+4. Attach the existing paper-ledger volume at mount path `/data`, if Railway allows that volume to be mounted by this service. Do not detach, recreate, or change the existing ledger volume.
+5. Set these service variables in Railway's private Variables panel:
    - `TELEGRAM_BOT_TOKEN` — the new bot's token (secret)
    - `TELEGRAM_ALLOWED_USER_IDS` — comma-separated numeric Telegram user IDs allowed to use it, e.g. `123456789` (not a username)
-5. Configure this service as an always-on worker: **no Cron Schedule**, and a restart policy such as **On Failure** or **Always**. The separate daily paper-ledger service should keep its existing start command, `30 0 * * *` cron schedule, restart policy, and `/data` mount unchanged.
-6. Start the Telegram bot, open its private chat, and send `/start`; verify `/status`, `/data`, then `/history`.
+6. Start the Telegram bot, open its private chat, and send `/start`; verify `/status`, `/data`, then `/history`. `/start` should answer even before the volume is attached; the volume is needed only for ledger and cached-input commands.
+
+Leave the daily paper-ledger service untouched: it keeps its own root `Dockerfile`, `railway.json`, `sh scheduler/entrypoint.sh`, and `30 0 * * *` schedule.
 
 ### Important Railway volume constraint
 
