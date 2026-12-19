@@ -1,64 +1,40 @@
-# scheduler/ — how the daily run is scheduled
+# Scheduling and Telegram polling
 
-The bot is a **daily retrospective run**: one run per closed UTC session, then exit. The signal is a
-daily artifact (one map post per day, zones fixed for the day, deterministic 1-minute replay), so a
-single scheduled run after the session closes produces exactly the same trades as a live loop — at $0
-and with no second engine that could diverge.
+## Current Railway deployment: one combined always-on service
 
-## Default: Railway (requested platform)
+The Telegram interface and daily ledger run in the **same app, Railway service, project, container, and `/data` volume**. The service stays alive for Telegram long polling; a small supervisor runs the unchanged daily ledger entrypoint at startup (idempotent catch-up) and every day at 00:30 UTC.
 
-Railway builds `../Dockerfile` and reads `../railway.json`:
+- Railway build: root `Dockerfile` (Python 3.11, installs `requirements.txt`, copies the full repo).
+- Railway config: root `railway.json` → `python /app/railway_worker.py`; **no Railway Cron Schedule**; restart on failure.
+- Worker: `railway_worker.py` starts `telegram_reader_bot.bot.run()` in a background thread and runs `sh scheduler/entrypoint.sh` at startup and at 00:30 UTC daily.
+- Volume: mount the existing Railway volume at `/data`; the established paths remain `PRICE_DIR=/data/price`, `MAPS_DIR=/data/maps`, `LEDGER_DIR=/data/ledger`, and `STATE_PATH=/data/state.json`.
+- Required Telegram variables: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USER_IDS`. Set the token only in Railway's private Variables panel. The allowlist contains numeric Telegram user IDs.
+- Dashboard overrides matter: set Start Command to `python /app/railway_worker.py`, clear Cron Schedule, and use an always-on/On Failure restart policy. Do not set the long-running service command to `sh scheduler/entrypoint.sh`; that command scores once and exits.
 
-```json
-{"build":{"builder":"DOCKERFILE","dockerfilePath":"Dockerfile"},
- "deploy":{"startCommand":"sh scheduler/entrypoint.sh","cronSchedule":"30 0 * * *",
-           "restartPolicyType":"NEVER","restartPolicyMaxRetries":0}}
+The worker invokes the same entrypoint used previously, which seeds only an empty volume and then runs `python -I /app/run_daily.py --log-json`. It does not change the frozen engine or arms. On each container start it runs the default previous-UTC-day score once; the ledger's idempotency guard makes same-input restarts no-ops. It then schedules the next run strictly after 00:30 UTC.
+
+### Logs / quick check
+
+Look for:
+
+```text
+Read-only Telegram ledger bot started; volume access is read-only.
+[worker] starting daily ledger run ...
+[worker] next scheduled ledger run: ...T00:30:00+00:00
 ```
 
-- **Schedule**: `30 0 * * *` = 00:30 UTC daily → scores the session that closed yesterday UTC.
-  Railway cron runs the service's start command on the schedule and expects the process to exit.
-  Railway skips a run if the previous one is still running (a run takes ~5 s + fetch time).
-- **Start command**: `sh scheduler/entrypoint.sh`. It seeds an empty ledger directory from the
-  committed backfill ledger **once** (`LEDGER_SEED_DIR=/app/ledger` → `LEDGER_DIR`), then runs
-  `python -I /app/run_daily.py --log-json` (default date = yesterday UTC).
-- **State**: attach a **Volume** at `/data` and set `PRICE_DIR=/data/price`, `MAPS_DIR=/data/maps`,
-  `LEDGER_DIR=/data/ledger`, `STATE_PATH=/data/state.json`. The volume is what makes the append-only
-  ledger durable across runs; without it the ledger resets on each deploy/run (stdout logs still hold
-  the day's `LEDGER_JSON` summary lines).
-- **No secrets, no variables required** beyond the optional volume paths. Public data only.
-- **Config-as-code note**: Railway is deprecating `railway.json` / `railway.toml` for new services
-  (existing services keep working until 2027-01-01). If the file is not applied, set the same values in
-  the dashboard: Service → Settings → **Cron Schedule** `30 0 * * *` (UTC) and **Start Command**
-  `sh scheduler/entrypoint.sh`; Deploy → **Restart Policy** `Never`.
+If the Telegram token or allowlist is missing, the worker exits nonzero so Railway can restart it; the bot does not accept unauthenticated chats. `/start` tests the Telegram connection, `/status` checks ledger run records, and `/history` reads model candidates from `/data/ledger`.
 
-Checklist after the first deploy:
+## One-shot/manual ledger run
 
-1. Deploy logs show `pip install -r requirements.txt` (includes `dukascopy-python==7.0.0`) and the
-   service builds from the Dockerfile.
-2. Trigger one run manually (Railway → Deploy → Redeploy, or `railway run python -I run_daily.py
-   --date 2026-12-15 --no-fetch --partial --backfill` locally against the volume) and confirm three
-   arm lines + `run_id=…` in the logs.
-3. Confirm `LEDGER_DIR/summary.jsonl` exists on the volume with the new run appended.
-4. The next 00:30Z run scores the previous UTC day; a missing map or missing quotes is a `status.jsonl`
-   row (exit 0), never a silent skip.
+`sh scheduler/entrypoint.sh [run_daily.py arguments]` remains available for local or explicitly requested one-shot scoring. It seeds the volume once and exits after scoring. Do not configure it as the Railway service start command while the Telegram poller is needed.
 
-## Alternatives
+## Alternative schedulers (not active in the combined Railway deployment)
 
-| Option | When | File |
-|---|---|---|
-| Plain cron on a small VM | you already have a box | `cron.example` |
-| GitHub Actions (free tier) | no server at all; commits `ledger/` back | `github-actions.example.yml` |
-| Railway (default) | the requested platform | `../railway.json`, `../Dockerfile`, `entrypoint.sh` |
+`scheduler/cron.example` and `scheduler/github-actions.example.yml` are examples for a ledger-only deployment. Do not enable them while `railway_worker.py` is scheduling the same daily job; duplicate schedulers are unnecessary and can confuse run monitoring.
 
-Use exactly one scheduler. Two schedulers scoring the same date is harmless (the second run is an
-idempotent no-op) but confusing.
+## Timing
 
-## Timing facts
-
-- The channel publishes the gold map the previous evening UTC (21:40–23:45Z).
-- Dukascopy finalises the closed UTC day shortly after 00:00Z; 00:30Z gives it margin.
-- Early-close days: Friday ends ~21:59Z, and 2026-11-27 ended 19:44Z. A session is accepted as closed
-  when the quote file reaches ≥19:00Z of that UTC day (or a later UTC day); a file shorter than that
-  needs `--partial` (e.g. 2026-12-15 stops at 07:38Z).
-- The engine's hour filter removes fire-bar hours 00–03 UTC for LEADER and TIME_EXCLUDE_0004, so the
-  first hours of the day still matter for INCUMBENT.
+- 00:30 UTC scores the previous UTC session after Dukascopy has time to finalize its public quote data.
+- Startup catch-up is idempotent: if the same date and inputs are already represented, `run_daily.py` appends no duplicate ledger rows.
+- Missing quotes/maps remain visible as status rows under the existing ledger behavior; no map zones are invented.

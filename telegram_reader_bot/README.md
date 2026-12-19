@@ -1,6 +1,6 @@
 # Read-only Telegram ledger interface
 
-A small long-running Telegram polling bot that answers commands from the paper ledger and cached inputs on a mounted Railway volume. It has **no broker integration, trading commands, order placement, or write access to `/data`**. Its responses are explicitly identified as model/replay data; they are not admin-confirmed executions or live trades.
+A small long-running Telegram polling interface that answers commands from the paper ledger and cached inputs on the mounted Railway volume. The Telegram command handlers are read-only: **no broker integration, trading commands, order placement, or ledger writes**. The daily scheduler remains the only component that appends the frozen paper ledger. Replies are explicitly identified as model/replay data, not admin-confirmed executions or live trades.
 
 ## Commands
 
@@ -17,20 +17,17 @@ The ledger is read from `/data/ledger`; maps and cached quote files are read fro
 
 ## Deploying on Railway
 
-1. Create a **separate Telegram bot** with Telegram's BotFather. Keep its token private; do not put it in Git, Colab output, or chat. This interface uses long polling, so use a dedicated token rather than sharing a token with another webhook/polling integration.
-2. Add a **separate Railway service** from the current repository/branch. Leave Root Directory at its default repository root. Do not deploy this as the daily ledger service.
-3. For this reader service set Build → Builder = Dockerfile and Dockerfile Path = `Dockerfile.telegram-reader`. Set Deploy → Custom Start Command = `python /app/bot.py`, clear Cron Schedule, and choose an always-on restart policy such as On Failure. The optional Config-as-Code file is `railway.telegram-reader.json`; do not select the existing `railway.json`, which belongs to the daily ledger service and has its own cron configuration.
-4. Attach the existing paper-ledger volume at mount path `/data`, if Railway allows that volume to be mounted by this service. Do not detach, recreate, or change the existing ledger volume.
-5. Set these service variables in Railway's private Variables panel:
-   - `TELEGRAM_BOT_TOKEN` — the new bot's token (secret)
-   - `TELEGRAM_ALLOWED_USER_IDS` — comma-separated numeric Telegram user IDs allowed to use it, e.g. `123456789` (not a username)
-6. Start the Telegram bot, open its private chat, and send `/start`; verify `/status`, `/data`, then `/history`. `/start` should answer even before the volume is attached; the volume is needed only for ledger and cached-input commands.
+The Telegram interface and paper ledger are deployed together by `railway_worker.py` in the existing Railway service. There is no second service, no second volume, and no separate bot Dockerfile. The root `Dockerfile` copies the entire repository, including this module; root `railway.json` starts the combined worker.
 
-Leave the daily paper-ledger service untouched: it keeps its own root `Dockerfile`, `railway.json`, `sh scheduler/entrypoint.sh`, and `30 0 * * *` schedule.
+In the existing service:
 
-### Important Railway volume constraint
+1. Use repository root and the current branch `arena/bff49c21-gold-scalp`.
+2. Keep the existing `/data` volume attached. The combined worker reads ledger/map/price data and invokes the original scheduler in the same container.
+3. Set `TELEGRAM_BOT_TOKEN` (secret) and `TELEGRAM_ALLOWED_USER_IDS` (comma-separated numeric Telegram user IDs) in Railway Variables.
+4. Set Start Command to `python /app/railway_worker.py`, clear the Railway Cron Schedule, and configure an always-on restart policy. Do not use `sh scheduler/entrypoint.sh` as the service start command; that is the one-shot scoring command.
+5. Deploy. Logs should show `Read-only Telegram ledger bot started`, a startup ledger run, and the next 00:30 UTC run time. Message `/start` privately, then try `/status` and `/history`.
 
-The reader needs to see the *same* `/data` contents as the ledger service. If Railway does not allow the existing volume to be attached to this second service, **do not replace the scheduled ledger service's command with a sleeping/Telegram process**: that would stop its daily scoring. In that case the app needs a combined long-running worker that runs the daily scheduler and Telegram polling in the same service, or a deliberate volume/data-sharing design. This repository does not change Railway settings or the original frozen strategy.
+The combined worker starts the Telegram poller and performs an idempotent startup catch-up through the existing scheduler, then triggers that same scheduler daily at 00:30 UTC. It does not modify the engine, frozen arms, or ledger schema. Keep `scheduler/entrypoint.sh` for manual one-shot scoring.
 
 The `TELEGRAM_ALLOWED_USER_IDS` allowlist is mandatory; the bot exits closed if it is missing. It ignores non-private chats and all users not on the allowlist. The `/data` inventory only lists expected data folders; commands never accept a filesystem path.
 

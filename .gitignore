@@ -1,11 +1,6 @@
-# runtime caches (regenerated; keep the repo lean)
-data/price/
-data/maps/
-state.json
-logs/
+# Local exports created by scripts/download_railway_volume.sh
+railway-download-*/
+
+# Python runtime/test artifacts
 __pycache__/
-*.pyc
-.venv/
-*.egg-info/
-# OS noise
-.DS_Store
+*.py[cod]

@@ -5,6 +5,11 @@
 **Status:** built, backfilled, tested (42/42 acceptance tests pass), pushed. **No account, no broker, no
 credentials, no orders, no tuning, no new variants.** Evidence gate **NOT met** (0 prospective trades).
 
+> This is the original 2026-12-15 build report. Current Railway operations are integrated with the
+> Telegram reader in one always-on service; root `railway.json` and README describe the current
+> `railway_worker.py` process and internal 00:30 UTC scheduler. The frozen strategy and ledger engine
+> are unchanged.
+
 ---
 
 ## 1. What was built

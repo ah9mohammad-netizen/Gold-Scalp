@@ -4,6 +4,14 @@ Date: 2026-12-16 (UTC). Paper ledger v1 (repo `ah9mohammad-netizen/Gold-Scalp`, 
 `arena/bff49c21-gold-scalp`). This is **paper evidence only** — no account, no broker, no
 credentials, no orders. The evidence gate is **not met** and no profitability is claimed.
 
+> **Current deployment notice:** The cron-only Railway steps below are historical. The current
+> integrated deployment uses the same Railway service for Telegram polling and daily scoring:
+> root `railway.json` starts `python /app/railway_worker.py`, there is no Railway Cron Schedule,
+> and the worker runs the unchanged `scheduler/entrypoint.sh` at startup and at 00:30 UTC daily.
+> Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USER_IDS` in Railway Variables. See the current
+> deployment section in the root `README.md` and `scheduler/README.md`. Do not follow the older
+> instructions below to restore a cron-only Start Command.
+
 ---
 
 ## Part A — Get the ledger bot running on Railway (step by step)

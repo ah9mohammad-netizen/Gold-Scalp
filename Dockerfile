@@ -1,5 +1,4 @@
-# xau_paper_ledger — daily paper-trading ledger (Railway cron service)
-# One run per closed UTC session, then exit (Railway cron expects the process to exit).
+# XAU paper ledger + read-only Telegram interface (single always-on Railway service).
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -23,6 +22,6 @@ ENV PRICE_DIR=/data/price \
     STATE_PATH=/data/state.json \
     LEDGER_SEED_DIR=/app/ledger
 
-# entrypoint seeds an empty ledger volume from the committed backfill ledger once,
-# then runs the day's scoring (default date = yesterday UTC).
-CMD ["sh", "scheduler/entrypoint.sh"]
+# One worker serves Telegram commands continuously and runs the same frozen daily
+# scoring entrypoint at startup (idempotent catch-up) and then at 00:30 UTC daily.
+CMD ["python", "/app/railway_worker.py"]

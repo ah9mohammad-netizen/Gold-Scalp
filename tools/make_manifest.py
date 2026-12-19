@@ -11,6 +11,7 @@ caches (.git, data/, state.json, logs/, __pycache__) and SHA256SUMS itself.
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,15 +30,22 @@ def sha256_file(p: Path) -> str:
 
 
 def collect():
+    """Collect committed/staged repo files, never local untracked exports."""
+    raw = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=BASE, check=True, capture_output=True
+    ).stdout
     out = []
-    for p in sorted(BASE.rglob("*")):
-        if not p.is_file():
+    for item in raw.split(b"\0"):
+        if not item:
             continue
-        rel = p.relative_to(BASE)
+        rel = Path(item.decode("utf-8"))
+        p = BASE / rel
         if any(part in EXCLUDE_DIRS for part in rel.parts):
             continue
         if p.name in EXCLUDE_FILES or p.name.endswith(EXCLUDE_SUFFIXES):
             continue
+        if not p.is_file():
+            raise FileNotFoundError(f"tracked file missing from worktree: {rel}")
         out.append((rel.as_posix(), p))
     return out
 

@@ -188,47 +188,28 @@ below was validated against **all 20 published day→map assignments** in the Ro
 
 ---
 
-## Scheduling on Railway (the requested platform)
+## Railway: integrated Telegram reader + daily paper ledger
 
-The bot is a **cron service**: one run per closed session, then exit (Railway cron expects the process
-to exit; it skips a run if the previous one is still running).
+The current Railway deployment is **one always-on service in one Railway project**, using the same `/data` volume for both features:
 
-Files: `Dockerfile` (python:3.11-slim + `dukascopy-python==7.0.0`), `railway.json`
-(`cronSchedule: "30 0 * * *"` UTC, `restartPolicyType: NEVER`, `builder: DOCKERFILE`),
-`scheduler/entrypoint.sh` (seeds an empty ledger volume from the committed backfill ledger once, then
-`python -I /app/run_daily.py --log-json`, default date = yesterday UTC).
+- `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands.
+- `railway_worker.py` supervises the Telegram poller and runs the existing `scheduler/entrypoint.sh` once at startup (idempotent catch-up), then daily at **00:30 UTC**. The frozen engine, arms, and ledger-writing implementation are unchanged.
 
-Deploy (dashboard or CLI):
+`Dockerfile` builds the complete app. `railway.json` now starts `python /app/railway_worker.py`; it intentionally has **no Railway Cron Schedule** because the worker stays alive. The supervisor owns the daily timing instead.
 
-1. Create a Railway project from this GitHub repo (`ah9mohammad-netizen/Gold-Scalp`,
-   branch `arena/bff49c21-gold-scalp` or `main` after merge). Railway builds the `Dockerfile` and reads
-   `railway.json` → Service Settings → **Cron Schedule** `30 0 * * *` (UTC), Start Command
-   `sh scheduler/entrypoint.sh`.
-2. Attach a **Volume** mounted at `/data` (Variables: `PRICE_DIR=/data/price`, `MAPS_DIR=/data/maps`,
-   `LEDGER_DIR=/data/ledger`, `STATE_PATH=/data/state.json`) so the append-only ledger and the price/map
-   cache survive between runs. Without a volume the ledger resets every run (the entrypoint re-seeds
-   the backfill ledger), so a volume is **required** for a durable prospective ledger.
-3. No variables/secrets are needed. Schedule `30 0 * * *` scores the session that closed yesterday
-   UTC (Dukascopy finalises it within minutes after 00:00Z; 00:30Z is the design-note recommendation).
-4. Manual run / first deploy test: `railway run python -I run_daily.py --date 2026-12-15 --no-fetch …`
-   or trigger the service once; then check `ledger/summary.jsonl` on the volume and the Railway logs
-   (each run prints 3 arm lines + one `run_id=…` line + `LEDGER_JSON` lines).
-5. Monday-to-Friday quiet weekends: Saturday/Sunday runs score Friday/Saturday, find no map (the
-   channel publishes the gold map Sun–Thu evenings), and append one `missing_map` status row each —
-   visible, harmless, no trade. The bot never silently skips.
+### Railway settings
 
-Alternatives (not the default): plain cron (`scheduler/cron.example`), GitHub Actions
-(`scheduler/github-actions.example.yml`). `scheduler/README.md` documents the options.
+Use the existing Railway project/service and this repository branch (`arena/bff49c21-gold-scalp`):
 
-> Railway note: config-as-code (`railway.json`/`railway.toml`) still works for existing services until
-> 2027-01-01; the cron schedule and start command can always be set in the dashboard instead.
-> A volume at `/data` is the only state that matters.
->
-> **Step-by-step walkthrough (2026-12-16): `docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md`** —
-> first deploy + first prospective run, how to fetch the ledger from the volume
-> (`railway volume files download /ledger ./x`), a read-only gate-progress snippet, a paste-ready
-> prompt for the next agent that checks new performance data (no tuning), and the (later, separate)
-> real-trading phase checklist.
+1. Keep the repository root as the service root and use the root `Dockerfile` / `railway.json`.
+2. Attach the existing persistent volume at `/data`; keep `PRICE_DIR=/data/price`, `MAPS_DIR=/data/maps`, `LEDGER_DIR=/data/ledger`, and `STATE_PATH=/data/state.json`.
+3. Set the existing Telegram bot's `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USER_IDS` in Railway Variables. Keep the token secret; the allowlist is numeric Telegram user IDs.
+4. In the service Deploy settings, set Start Command to `python /app/railway_worker.py`, clear the Cron Schedule, and use an always-on/On Failure restart policy. If dashboard overrides are present, apply these settings there; the root `railway.json` is the source configuration.
+5. Deploy and check logs for `Read-only Telegram ledger bot started` and `[worker] next scheduled ledger run`. Send `/start`, then `/status` and `/history` in the bot's private chat.
+
+**Do not create a second reader service or attach a second volume.** The combined worker reads and writes the same mounted volume in the existing service. `/start` works independently of ledger contents; history commands need the volume. The daily startup catch-up is idempotent and does not alter the frozen strategy.
+
+For debugging: the one-shot ledger command remains `sh scheduler/entrypoint.sh`; the always-on Railway command is `python /app/railway_worker.py`. The old cron-only deployment walkthrough in `docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md` is historical; follow this section for the integrated deployment.
 
 ---
 
@@ -274,7 +255,8 @@ xau_paper_ledger/ (this repo root)
   docs/                      design note, Round-6 report, handoff, frozen tracking set, protocol,
                              NEXT_AGENT_PROMPT, ACCEPTANCE_TESTS.md
   tools/                     make_manifest.py (SHA256SUMS), run_acceptance.sh
-  Dockerfile, railway.json   Railway cron deployment
+  Dockerfile, railway.json, railway_worker.py   combined always-on Railway deployment
+  telegram_reader_bot/        read-only Telegram user interface (no broker/trading commands)
   requirements.txt           dukascopy-python==7.0.0
   SHA256SUMS                 manifest of every tracked file
 ```
