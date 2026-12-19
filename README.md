@@ -192,7 +192,7 @@ below was validated against **all 20 published day→map assignments** in the Ro
 
 The current Railway deployment is **one always-on service in one Railway project**, using the same `/data` volume for both features:
 
-- `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands.
+- `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands. `/data` sends ZIP attachments of the actual volume files (all by default; filter with `/data ledger` or `/data maps`).
 - `railway_worker.py` supervises the Telegram poller and runs the existing `scheduler/entrypoint.sh` once at startup (idempotent catch-up), then daily at **00:30 UTC**. The frozen engine, arms, and ledger-writing implementation are unchanged.
 
 `Dockerfile` builds the complete app. `railway.json` now starts `python /app/railway_worker.py`; it intentionally has **no Railway Cron Schedule** because the worker stays alive. The supervisor owns the daily timing instead.

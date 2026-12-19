@@ -1,10 +1,15 @@
 import csv
+import io
 import json
 import tempfile
 import unittest
+import zipfile
+from unittest.mock import patch
+
+import bot as bot_module
 from pathlib import Path
 
-from bot import LedgerReader, dispatch
+from bot import LedgerReader, dispatch, parse_data_request
 
 
 class ReaderTests(unittest.TestCase):
@@ -58,6 +63,104 @@ class ReaderTests(unittest.TestCase):
             writer.writeheader()
             writer.writerow({"zone_index": 1, "zone_low": 3800, "zone_high": 3801, "strength": "max"})
         self.assertIn("3800–3801", self.reader.zones_text("2026-12-15"))
+
+    def test_data_export_archives_every_file_under_ledger_and_maps(self):
+        for rel, content in (
+            ("ledger/candidates.jsonl", b'{"stage":"signal"}\n'),
+            ("ledger/snapshots/day.json", b'{"day":"test"}'),
+            ("maps/map_a.csv", b"zone_index,zone_low\n1,100"),
+            ("maps/html/post.html", b"<p>map</p>"),
+            ("price/xauusd_1m_bid_2026-12-15.csv", b"timestamp_utc,open\n"),
+            ("state.json", b'{"last_run":"today"}'),
+        ):
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        archives, file_count, total_bytes = self.reader.build_data_archives("all", self.root / "exports")
+        self.assertEqual(file_count, 6)
+        self.assertGreater(total_bytes, 0)
+        self.assertEqual(len(archives), 1)
+        with zipfile.ZipFile(archives[0]) as archive:
+            names = set(archive.namelist())
+        self.assertEqual(names, {
+            "EXPORT_README.txt", "ledger/candidates.jsonl", "ledger/snapshots/day.json",
+            "maps/map_a.csv", "maps/html/post.html", "price/xauusd_1m_bid_2026-12-15.csv", "state.json",
+        })
+
+    def test_oversized_files_are_split_across_ordered_archive_parts(self):
+        source = self.root / "maps" / "large.bin"
+        original = bytes(range(256))
+        source.write_bytes(original)
+        saved_limit = bot_module.ARCHIVE_RAW_LIMIT
+        bot_module.ARCHIVE_RAW_LIMIT = 64
+        try:
+            archives, file_count, total_bytes = self.reader.build_data_archives("maps", self.root / "exports")
+        finally:
+            bot_module.ARCHIVE_RAW_LIMIT = saved_limit
+        self.assertEqual((file_count, total_bytes), (1, len(original)))
+        pieces = []
+        for archive_path in archives:
+            with zipfile.ZipFile(archive_path) as archive:
+                data_name = next(name for name in archive.namelist() if name.startswith("maps/large.bin.part-"))
+                pieces.append((data_name, archive.read(data_name)))
+        pieces.sort(key=lambda item: item[0])
+        self.assertEqual(b"".join(data for _, data in pieces), original)
+
+    def test_send_document_uses_multipart_upload(self):
+        document = self.root / "sample.zip"
+        document.write_bytes(b"PK\x03\x04demo")
+        api = bot_module.TelegramAPI("not-a-real-token")
+        response = io.BytesIO(b'{"ok":true}')
+        with patch("bot.urllib.request.urlopen", return_value=response) as urlopen:
+            api.send_document(1234, document, "test archive")
+        request = urlopen.call_args.args[0]
+        self.assertIn(b'name="chat_id"\r\n\r\n1234', request.data)
+        self.assertIn(b'name="document"; filename="sample.zip"', request.data)
+        self.assertIn(b"PK\x03\x04demo", request.data)
+
+    def test_data_request_defaults_to_full_export_and_lists_by_page(self):
+        self.assertEqual(parse_data_request([]), ("export", "all", 1))
+        self.assertEqual(parse_data_request(["maps"]), ("export", "maps", 1))
+        self.assertEqual(parse_data_request(["list", "ledger", "2"]), ("list", "ledger", 2))
+        with self.assertRaises(ValueError):
+            parse_data_request(["../secret"])
+
+    def test_data_inventory_paginates_all_filenames(self):
+        for index in range(30):
+            (self.root / "maps" / f"map_{index:02d}.csv").write_text("zone\\n")
+        page1 = self.reader.data_text("maps", 1)
+        page2 = self.reader.data_text("maps", 2)
+        self.assertIn("30 files", page1)
+        self.assertIn("map_00.csv", page1)
+        self.assertIn("map_24.csv", page1)
+        self.assertNotIn("map_25.csv", page1)
+        self.assertIn("map_25.csv", page2)
+        self.assertIn("map_29.csv", page2)
+
+    def test_data_handler_sends_archive_documents(self):
+        from bot import handle_data_command
+
+        (self.root / "ledger" / "summary.jsonl").write_text("{}\\n")
+
+        class FakeAPI:
+            def __init__(self):
+                self.messages = []
+                self.documents = []
+
+            def call(self, method, payload, timeout=45):
+                self.messages.append((method, payload))
+                return {"ok": True}
+
+            def send_document(self, chat_id, path, caption):
+                with zipfile.ZipFile(path) as archive:
+                    self.documents.append((chat_id, caption, archive.namelist()))
+
+        api = FakeAPI()
+        with patch("bot.time.sleep"):
+            result = handle_data_command(self.reader, api, 123, ["ledger"])
+        self.assertIn("1 ZIP part", result)
+        self.assertEqual(len(api.documents), 1)
+        self.assertIn("ledger/summary.jsonl", api.documents[0][2])
 
     def test_summary_splits_backfill_from_prospective(self):
         self.write_jsonl("candidates.jsonl", [

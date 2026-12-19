@@ -11,10 +11,13 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -23,6 +26,8 @@ API_BASE = "https://api.telegram.org/bot{}"
 ARMS = ("LEADER", "INCUMBENT", "TIME_EXCLUDE_0004")
 DISCLAIMER = "PAPER MODEL / REPLAY DATA — not admin-confirmed executions, broker trades, or live orders."
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EXPORT_SCOPES = ("all", "ledger", "maps", "price", "state")
+ARCHIVE_RAW_LIMIT = 32 * 1024 * 1024  # keep Telegram document uploads comfortably below 50 MiB
 
 
 def jsonl_rows(path: Path) -> Iterable[dict[str, Any]]:
@@ -157,19 +162,142 @@ class LedgerReader:
         lines.append(DISCLAIMER)
         return "\n".join(lines)
 
-    def data_text(self) -> str:
-        lines = ["Read-only data inventory under /data:"]
-        for label, folder in (("ledger", self.ledger), ("maps", self.maps), ("price", self.prices)):
-            if not folder.is_dir():
-                lines.append(f"{label}/: not found")
-                continue
-            files = [p for p in folder.rglob("*") if p.is_file()]
-            total = sum(p.stat().st_size for p in files)
-            lines.append(f"{label}/: {len(files)} files, {total / 1024:.1f} KiB")
-            for p in sorted(files, key=lambda x: x.stat().st_mtime, reverse=True)[:4]:
-                lines.append(f"  {p.relative_to(self.root)} ({p.stat().st_size} bytes)")
-        lines += ["Use /bars YYYY-MM-DD [bid|ask] [1-8] and /zones YYYY-MM-DD to query cached inputs.", DISCLAIMER]
+    def data_text(self, scope: str = "all", page: int = 1, page_size: int = 25) -> str:
+        folders = {
+            "ledger": self.ledger,
+            "maps": self.maps,
+            "price": self.prices,
+        }
+        if scope not in ("all", *folders.keys(), "state"):
+            return "Usage: /data [all|ledger|maps|price|state] [page]"
+
+        files_by_group: dict[str, list[Path]] = {}
+        for label, folder in folders.items():
+            files_by_group[label] = sorted(
+                (p for p in folder.rglob("*") if p.is_file()),
+                key=lambda p: p.relative_to(self.root).as_posix(),
+            ) if folder.is_dir() else []
+        state_file = self.root / "state.json"
+        files_by_group["state"] = [state_file] if state_file.is_file() else []
+
+        scopes = list(folders) + ["state"] if scope == "all" else [scope]
+        records: list[tuple[str, Path]] = []
+        lines = [f"Read-only /data inventory — {scope}, page {page}:"]
+        for label in scopes:
+            group_files = files_by_group[label]
+            total_bytes = sum(p.stat().st_size for p in group_files)
+            lines.append(f"{label}/: {len(group_files)} files, {total_bytes / 1024:.1f} KiB")
+            records.extend((label, p) for p in group_files)
+
+        page_count = max(1, (len(records) + page_size - 1) // page_size)
+        if page > page_count:
+            return f"Page {page} is out of range; {scope} has {page_count} page(s). Use /data list {scope} {page_count}."
+        start = (page - 1) * page_size
+        selected = records[start:start + page_size]
+        if selected:
+            lines.append("Files (relative to /data):")
+            for _, path in selected:
+                lines.append(f"{path.relative_to(self.root)} — {path.stat().st_size} bytes")
+        else:
+            lines.append("No files found in this selection.")
+        if page_count > 1:
+            lines.append(f"Showing {len(selected)} of {len(records)} files; {page_count} pages total.")
+            lines.append(f"Next: /data list {scope} {page + 1}" if page < page_count else f"Previous: /data list {scope} {page - 1}")
+            lines.append("Use /data ledger, /data maps, /data price, or /data state to filter by folder.")
+        lines.extend(["Use /bars YYYY-MM-DD [bid|ask] [1-8] and /zones YYYY-MM-DD to query cached inputs.", DISCLAIMER])
         return "\n".join(lines)
+
+    def build_data_archives(self, scope: str, destination: Path) -> tuple[list[Path], int, int]:
+        """Build ordered ZIP parts of the requested mounted-volume data, read-only.
+
+        The archive source size is capped per part so each Telegram upload stays
+        below the Bot API document-size ceiling. Oversized individual files are
+        split into numbered raw byte parts inside the ZIP.
+        """
+        roots = {
+            "ledger": self.ledger,
+            "maps": self.maps,
+            "price": self.prices,
+            "state": self.root / "state.json",
+        }
+        if scope not in EXPORT_SCOPES:
+            raise ValueError("Unsupported export scope")
+        selected_scopes = ("ledger", "maps", "price", "state") if scope == "all" else (scope,)
+        entries: list[tuple[Path, str, int]] = []
+        source_bytes = 0
+        for label in selected_scopes:
+            root = roots[label]
+            if root.is_file():
+                candidates = [root]
+            elif root.is_dir():
+                candidates = sorted(root.rglob("*"), key=lambda p: p.as_posix())
+            else:
+                candidates = []
+            for path in candidates:
+                if not path.is_file() or path.is_symlink():
+                    continue
+                resolved = path.resolve()
+                if resolved != self.root and self.root not in resolved.parents:
+                    continue
+                rel = path.relative_to(self.root).as_posix()
+                size = path.stat().st_size
+                source_bytes += size
+                entries.append((path, rel, size))
+
+        if not entries:
+            return [], 0, 0
+
+        destination.mkdir(parents=True, exist_ok=True)
+        units: list[tuple[Path, str, int]] = []
+        for source, rel, size in entries:
+            if size <= ARCHIVE_RAW_LIMIT:
+                units.append((source, rel, size))
+                continue
+            part_total = (size + ARCHIVE_RAW_LIMIT - 1) // ARCHIVE_RAW_LIMIT
+            with source.open("rb") as src:
+                for part_index in range(1, part_total + 1):
+                    part_path = destination / f"split-{len(units):06d}-{part_index:04d}.bin"
+                    remaining = ARCHIVE_RAW_LIMIT
+                    with part_path.open("wb") as out:
+                        while remaining:
+                            block = src.read(min(1024 * 1024, remaining))
+                            if not block:
+                                break
+                            out.write(block)
+                            remaining -= len(block)
+                    part_size = part_path.stat().st_size
+                    units.append((part_path, f"{rel}.part-{part_index:04d}-of-{part_total:04d}", part_size))
+
+        batches: list[list[tuple[Path, str, int]]] = []
+        batch: list[tuple[Path, str, int]] = []
+        batch_bytes = 0
+        for unit in units:
+            if batch and batch_bytes + unit[2] > ARCHIVE_RAW_LIMIT:
+                batches.append(batch)
+                batch, batch_bytes = [], 0
+            batch.append(unit)
+            batch_bytes += unit[2]
+        if batch:
+            batches.append(batch)
+
+        archives: list[Path] = []
+        for index, batch in enumerate(batches, 1):
+            archive = destination / f"gold-scalp-data-{scope}-{index:03d}-of-{len(batches):03d}.zip"
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as zf:
+                notes = [
+                    f"Gold-Scalp volume export: scope={scope}",
+                    f"Archive part {index} of {len(batches)}",
+                    "Paths are relative to /data.",
+                    "If a file path ends in .part-NNNN-of-NNNN, concatenate its numbered parts in order to reconstruct the original bytes.",
+                    "This is stored paper/model data; it does not represent admin-confirmed executions or broker trades.",
+                    "Included files:",
+                ]
+                notes.extend(f"{rel} ({size} bytes)" for _, rel, size in batch)
+                zf.writestr("EXPORT_README.txt", "\n".join(notes) + "\n")
+                for path, rel, _ in batch:
+                    zf.write(path, arcname=rel)
+            archives.append(archive)
+        return archives, len(entries), source_bytes
 
     def bars_text(self, date: str, side: str = "bid", count: int = 5) -> str:
         file = self.prices / f"xauusd_1m_{side}_{date}.csv"
@@ -229,6 +357,34 @@ class TelegramAPI:
             raise RuntimeError("Telegram API returned an error")
         return result
 
+    def send_document(self, chat_id: int, path: Path, caption: str) -> None:
+        boundary = "----GoldScalpTelegram" + uuid.uuid4().hex
+        payload = bytearray()
+        for name, value in (("chat_id", str(chat_id)), ("caption", caption[:900])):
+            payload.extend(f"--{boundary}\r\n".encode())
+            payload.extend(f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode())
+            payload.extend(value.encode("utf-8"))
+            payload.extend(b"\r\n")
+        payload.extend(f"--{boundary}\r\n".encode())
+        payload.extend(f'Content-Disposition: form-data; name="document"; filename="{path.name}"\r\n'.encode())
+        payload.extend(b"Content-Type: application/zip\r\n\r\n")
+        with path.open("rb") as stream:
+            payload.extend(stream.read())  # archive parts are capped at 32 MiB raw
+        payload.extend(f"\r\n--{boundary}--\r\n".encode())
+        request = urllib.request.Request(
+            self.base + "/sendDocument",
+            data=bytes(payload),
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            raise RuntimeError("Telegram document upload failed") from None
+        if not result.get("ok"):
+            raise RuntimeError("Telegram rejected the document upload")
+
 
 def _parse_command(text: str) -> tuple[str, list[str]] | None:
     text = text.strip()
@@ -246,7 +402,8 @@ def _help() -> str:
         "/summary [LEADER|INCUMBENT|TIME_EXCLUDE_0004] — ledger totals by backfill/prospective\n"
         "/history [ARM] [1-15] — recent filled model candidates (default LEADER, 5)\n"
         "/day YYYY-MM-DD [ARM] — all candidate/suppression rows for one date\n"
-        "/data — inventory of cached ledger, maps, and quote files\n"
+        "/data [all|ledger|maps|price|state] — download ZIP export(s), default all\n"
+        "/data list [scope] [page] — paginated file inventory (scope defaults to all)\n"
         "/bars YYYY-MM-DD [bid|ask] [1-8] — trailing cached one-minute OHLC rows\n"
         "/zones YYYY-MM-DD — cached map zones\n\n" + DISCLAIMER + "\nNo live execution or admin-execution data is implied."
     )
@@ -270,7 +427,7 @@ def run() -> None:
             {"command": "summary", "description": "Paper ledger totals"},
             {"command": "history", "description": "Recent paper-model candidates"},
             {"command": "day", "description": "Candidates for a date"},
-            {"command": "data", "description": "Cached data inventory"},
+            {"command": "data", "description": "Download ledger, maps, and cached data"},
             {"command": "bars", "description": "Cached OHLC bars"},
             {"command": "zones", "description": "Cached map zones"},
             {"command": "help", "description": "Show commands"},
@@ -295,14 +452,57 @@ def run() -> None:
                     continue
                 command, args = parsed
                 try:
-                    reply = dispatch(reader, command, args)
+                    if command == "data":
+                        reply = handle_data_command(reader, api, int(chat["id"]), args)
+                    else:
+                        reply = dispatch(reader, command, args)
                 except (ValueError, OSError, csv.Error):
                     reply = "Could not read that request. Check the command arguments and cached data files."
-                for chunk in _chunks(reply):
-                    api.call("sendMessage", {"chat_id": chat["id"], "text": chunk}, timeout=20)
+                if reply:
+                    for chunk in _chunks(reply):
+                        api.call("sendMessage", {"chat_id": chat["id"], "text": chunk}, timeout=20)
         except RuntimeError:
             print("Telegram request failed; retrying shortly (details suppressed).", file=sys.stderr, flush=True)
             time.sleep(3)
+
+
+def parse_data_request(args: list[str]) -> tuple[str, str, int]:
+    """Return (mode, scope, page); bare /data exports all persistent data."""
+    if not args:
+        return "export", "all", 1
+    if args[0].lower() == "list":
+        if len(args) > 3:
+            raise ValueError("Usage: /data list [all|ledger|maps|price|state] [page]")
+        scope = args[1].lower() if len(args) >= 2 else "all"
+        page = int(args[2]) if len(args) == 3 else 1
+        if scope not in EXPORT_SCOPES or page < 1:
+            raise ValueError("Usage: /data list [all|ledger|maps|price|state] [page]")
+        return "list", scope, page
+    if len(args) != 1 or args[0].lower() not in EXPORT_SCOPES:
+        raise ValueError("Usage: /data [all|ledger|maps|price|state] or /data list [scope] [page]")
+    return "export", args[0].lower(), 1
+
+
+def handle_data_command(reader: LedgerReader, api: TelegramAPI, chat_id: int, args: list[str]) -> str:
+    mode, scope, page = parse_data_request(args)
+    if mode == "list":
+        return reader.data_text(scope, page)
+
+    with tempfile.TemporaryDirectory(prefix="gold-scalp-export-") as temp:
+        archives, file_count, total_bytes = reader.build_data_archives(scope, Path(temp))
+        if not archives:
+            return f"No files found for /data {scope}."
+        header = (f"Preparing {scope} export: {file_count} source files, "
+                  f"{total_bytes / (1024 * 1024):.1f} MiB, {len(archives)} ZIP part(s).")
+        api.call("sendMessage", {"chat_id": chat_id, "text": header}, timeout=20)
+        try:
+            time.sleep(1.1)  # space the progress message from the first document
+            for index, archive in enumerate(archives, 1):
+                api.send_document(chat_id, archive, f"Gold-Scalp {scope} data · part {index}/{len(archives)}")
+                time.sleep(1.1)  # stay under Telegram's per-chat message rate limit
+        except RuntimeError:
+            return "The data upload was interrupted. Some ZIP parts may already be in this chat; retry with /data ledger or /data maps."
+    return f"Data export complete: {file_count} source files sent in {len(archives)} ZIP part(s)."
 
 
 def dispatch(reader: LedgerReader, command: str, args: list[str]) -> str:
@@ -339,9 +539,13 @@ def dispatch(reader: LedgerReader, command: str, args: list[str]) -> str:
             return "Unknown arm. Choose LEADER, INCUMBENT, or TIME_EXCLUDE_0004."
         return reader.day_text(args[0], arm)
     if command == "data":
-        if args:
-            return "Usage: /data"
-        return reader.data_text()
+        try:
+            mode, scope, page = parse_data_request(args)
+        except ValueError as exc:
+            return str(exc)
+        if mode == "export":
+            return "Use the Telegram data-export handler for /data downloads."
+        return reader.data_text(scope, page)
     if command == "bars":
         if not 1 <= len(args) <= 3 or not _valid_date(args[0]):
             return "Usage: /bars YYYY-MM-DD [bid|ask] [1-8]"
