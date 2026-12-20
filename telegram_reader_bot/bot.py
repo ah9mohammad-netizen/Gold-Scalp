@@ -26,7 +26,7 @@ API_BASE = "https://api.telegram.org/bot{}"
 ARMS = ("LEADER", "INCUMBENT", "TIME_EXCLUDE_0004")
 DISCLAIMER = "PAPER MODEL / REPLAY DATA — not admin-confirmed executions, broker trades, or live orders."
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-EXPORT_SCOPES = ("all", "ledger", "maps", "price", "state")
+EXPORT_SCOPES = ("all", "ledger", "maps", "price", "state", "research")
 ARCHIVE_RAW_LIMIT = 32 * 1024 * 1024  # keep Telegram document uploads comfortably below 50 MiB
 
 
@@ -75,6 +75,7 @@ class LedgerReader:
         self.ledger = self.root / "ledger"
         self.maps = self.root / "maps"
         self.prices = self.root / "price"
+        self.admin_grid = self.root / "admin_grid"
 
     def _summaries(self) -> dict[tuple[str, str], dict[str, Any]]:
         rows = jsonl_rows(self.ledger / "summary.jsonl")
@@ -127,6 +128,43 @@ class LedgerReader:
         lines.extend(["R and USD/oz are ledger metrics, not account P&L.", DISCLAIMER])
         return "\n".join(lines)
 
+    def research_text(self, arm: str | None = None) -> str:
+        """Summary of the separate, continuously monitored admin-grid experiment."""
+        current_path = self.admin_grid / "current.json"
+        if not current_path.is_file():
+            return ("Admin-grid research monitor has not written its first snapshot yet. "
+                    "This is separate from the frozen three-arm ledger.")
+        try:
+            current = json.loads(current_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return "Could not read the latest admin-grid research snapshot."
+        progress = current.get("review_progress_by_arm", {})
+        if arm and arm not in progress:
+            return "Unknown research arm. Use /research or provide an exact arm name from the 15 paths."
+        chosen = {arm: progress[arm]} if arm else progress
+        lines = [
+            "ADMIN-GRID EXPLORATORY PAPER RESEARCH — separate from frozen ledger",
+            f"Latest poll: {current.get('poll_utc', '?')} | session {current.get('trade_date', '?')} | bars {current.get('bars', 0)}",
+            f"Active map(s): {', '.join(current.get('map_ids') or []) or 'none parsed'} "
+            f"(map date {current.get('active_map_date') or 'unknown'}; carried={current.get('carried_forward')})",
+            "Arms: map-grade path × frozen rule variant; no live orders.",
+        ]
+        for name, row in sorted(chosen.items()):
+            ready = "REVIEW THRESHOLD MET" if row.get("review_threshold_met") else "collecting"
+            lines.append(
+                f"{name}: {row.get('closed_trades', 0)} closed trades / "
+                f"{row.get('eligible_sessions', 0)} eligible sessions | "
+                f"total { _f(row.get('total_R')) }R | mean { _f(row.get('mean_R')) }R | "
+                f"win { _f(row.get('win_pct')) }% | {ready}"
+            )
+        lines += [
+            "Review threshold is per arm: 100 closed trades OR 20 eligible trading sessions with usable bars and an applicable map.",
+            "Arms overlap; do not pool their counts or treat them as independent observations.",
+            "Volume is a Dukascopy tick-volume proxy, not centralized gold traded volume.",
+            "Paper simulations only; not admin-confirmed fills, broker trades, or live orders.",
+        ]
+        return "\n".join(lines)
+
     def history_text(self, arm: str = "LEADER", count: int = 5) -> str:
         rows = [r for r in self._candidates() if r.get("stage") == "signal" and r.get("R") is not None
                 and r.get("arm") == arm]
@@ -167,9 +205,10 @@ class LedgerReader:
             "ledger": self.ledger,
             "maps": self.maps,
             "price": self.prices,
+            "research": self.admin_grid,
         }
         if scope not in ("all", *folders.keys(), "state"):
-            return "Usage: /data [all|ledger|maps|price|state] [page]"
+            return "Usage: /data [all|ledger|maps|price|state|research] [page]"
 
         files_by_group: dict[str, list[Path]] = {}
         for label, folder in folders.items():
@@ -203,7 +242,7 @@ class LedgerReader:
         if page_count > 1:
             lines.append(f"Showing {len(selected)} of {len(records)} files; {page_count} pages total.")
             lines.append(f"Next: /data list {scope} {page + 1}" if page < page_count else f"Previous: /data list {scope} {page - 1}")
-            lines.append("Use /data ledger, /data maps, /data price, or /data state to filter by folder.")
+            lines.append("Use /data ledger, /data maps, /data price, /data state, or /data research to filter by folder.")
         lines.extend(["Use /bars YYYY-MM-DD [bid|ask] [1-8] and /zones YYYY-MM-DD to query cached inputs.", DISCLAIMER])
         return "\n".join(lines)
 
@@ -219,10 +258,11 @@ class LedgerReader:
             "maps": self.maps,
             "price": self.prices,
             "state": self.root / "state.json",
+            "research": self.admin_grid,
         }
         if scope not in EXPORT_SCOPES:
             raise ValueError("Unsupported export scope")
-        selected_scopes = ("ledger", "maps", "price", "state") if scope == "all" else (scope,)
+        selected_scopes = ("ledger", "maps", "price", "state", "research") if scope == "all" else (scope,)
         entries: list[tuple[Path, str, int]] = []
         source_bytes = 0
         for label in selected_scopes:
@@ -399,10 +439,11 @@ def _help() -> str:
     return (
         "Paper ledger reader — read-only commands\n"
         "/status — latest recorded run status\n"
-        "/summary [LEADER|INCUMBENT|TIME_EXCLUDE_0004] — ledger totals by backfill/prospective\n"
-        "/history [ARM] [1-15] — recent filled model candidates (default LEADER, 5)\n"
+        "/summary [LEADER|INCUMBENT|TIME_EXCLUDE_0004] — frozen ledger totals\n"
+        "/research [ARM] — separate admin-grid research progress and per-arm results\n"
+        "/history [ARM] [1-15] — recent frozen-ledger candidates (default LEADER, 5)\n"
         "/day YYYY-MM-DD [ARM] — all candidate/suppression rows for one date\n"
-        "/data [all|ledger|maps|price|state] — download ZIP export(s), default all\n"
+        "/data [all|ledger|maps|price|state|research] — download ZIP export(s), default all\n"
         "/data list [scope] [page] — paginated file inventory (scope defaults to all)\n"
         "/bars YYYY-MM-DD [bid|ask] [1-8] — trailing cached one-minute OHLC rows\n"
         "/zones YYYY-MM-DD — cached map zones\n\n" + DISCLAIMER + "\nNo live execution or admin-execution data is implied."
@@ -424,8 +465,9 @@ def run() -> None:
         api.call("deleteWebhook", {"drop_pending_updates": False})
         api.call("setMyCommands", {"commands": [
             {"command": "status", "description": "Latest ledger run status"},
-            {"command": "summary", "description": "Paper ledger totals"},
-            {"command": "history", "description": "Recent paper-model candidates"},
+            {"command": "summary", "description": "Frozen ledger totals"},
+            {"command": "research", "description": "Admin-grid parallel research status"},
+            {"command": "history", "description": "Recent frozen-ledger candidates"},
             {"command": "day", "description": "Candidates for a date"},
             {"command": "data", "description": "Download ledger, maps, and cached data"},
             {"command": "bars", "description": "Cached OHLC bars"},
@@ -472,14 +514,14 @@ def parse_data_request(args: list[str]) -> tuple[str, str, int]:
         return "export", "all", 1
     if args[0].lower() == "list":
         if len(args) > 3:
-            raise ValueError("Usage: /data list [all|ledger|maps|price|state] [page]")
+            raise ValueError("Usage: /data list [all|ledger|maps|price|state|research] [page]")
         scope = args[1].lower() if len(args) >= 2 else "all"
         page = int(args[2]) if len(args) == 3 else 1
         if scope not in EXPORT_SCOPES or page < 1:
-            raise ValueError("Usage: /data list [all|ledger|maps|price|state] [page]")
+            raise ValueError("Usage: /data list [all|ledger|maps|price|state|research] [page]")
         return "list", scope, page
     if len(args) != 1 or args[0].lower() not in EXPORT_SCOPES:
-        raise ValueError("Usage: /data [all|ledger|maps|price|state] or /data list [scope] [page]")
+        raise ValueError("Usage: /data [all|ledger|maps|price|state|research] or /data list [scope] [page]")
     return "export", args[0].lower(), 1
 
 
@@ -517,6 +559,10 @@ def dispatch(reader: LedgerReader, command: str, args: list[str]) -> str:
         if arm and arm not in ARMS:
             return "Unknown arm. Choose LEADER, INCUMBENT, or TIME_EXCLUDE_0004."
         return reader.summary_text(arm)
+    if command == "research":
+        if len(args) > 1:
+            return "Usage: /research [ARM]\n" + _help()
+        return reader.research_text(args[0].upper() if args else None)
     if command == "history":
         if len(args) > 2:
             return "Usage: /history [ARM] [1-15]"

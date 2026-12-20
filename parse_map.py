@@ -470,11 +470,14 @@ def parse_posts_html(html_text):
     return posts
 
 
-def fetch_telegram_posts(url=DEFAULT_TELEGRAM_URL, target_date=None, max_pages=3, save_dir=None, timeout=30):
+def fetch_telegram_posts(url=DEFAULT_TELEGRAM_URL, target_date=None, max_pages=3, save_dir=None,
+                         timeout=30, lookback_days=2):
     """Fetch public Telegram preview pages (read-only) and parse posts.
 
     ``target_date`` (YYYY-MM-DD) enables backward pagination via ``?before=<id>``
-    until a page reaches two days before the target date (or ``max_pages``).
+    until a page reaches ``lookback_days`` before the target date (or
+    ``max_pages``). The default remains two days for the frozen daily scorer;
+    the separate grid monitor can request a longer bootstrap history.
     Returns (posts, pages) where pages = [{url, sha256, bytes, saved}].
     """
     import requests  # lazy: offline runs never import requests
@@ -509,7 +512,8 @@ def fetch_telegram_posts(url=DEFAULT_TELEGRAM_URL, target_date=None, max_pages=3
             break
         target = date.fromisoformat(target_date)
         ts_list = [parse_ts(p["timestamp_utc"]).date() for p in page_posts if p.get("timestamp_utc")]
-        if ts_list and min(ts_list) <= target.fromordinal(target.toordinal() - 2):
+        lookback = max(0, int(lookback_days))
+        if ts_list and min(ts_list) <= target.fromordinal(target.toordinal() - lookback):
             break
         if before is not None and oldest_id >= before:
             break

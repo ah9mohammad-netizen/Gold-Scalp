@@ -87,6 +87,26 @@ class ReaderTests(unittest.TestCase):
             "maps/map_a.csv", "maps/html/post.html", "price/xauusd_1m_bid_2026-12-15.csv", "state.json",
         })
 
+    def test_research_data_is_exported_as_its_own_scope(self):
+        path = self.root / "admin_grid" / "trades.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"arm":"FULL_GRID__LEADER"}\\n', encoding="utf-8")
+        self.assertEqual(parse_data_request(["research"]), ("export", "research", 1))
+        (self.root / "admin_grid" / "current.json").write_text(json.dumps({
+            "poll_utc": "2026-12-19T00:00:00+00:00", "trade_date": "2026-12-19", "bars": 320,
+            "map_ids": ["8001"], "active_map_date": "2026-12-18", "carried_forward": True,
+            "review_progress_by_arm": {"FULL_GRID__LEADER": {
+                "closed_trades": 0, "eligible_sessions": 1, "total_R": 0, "mean_R": None,
+                "win_pct": None, "review_threshold_met": False,
+            }},
+        }), encoding="utf-8")
+        archives, count, _ = self.reader.build_data_archives("research", self.root / "research-export")
+        self.assertEqual(count, 2)
+        with zipfile.ZipFile(archives[0]) as archive:
+            self.assertIn("admin_grid/trades.jsonl", archive.namelist())
+            self.assertIn("admin_grid/current.json", archive.namelist())
+        self.assertIn("FULL_GRID__LEADER", dispatch(self.reader, "research", []))
+
     def test_oversized_files_are_split_across_ordered_archive_parts(self):
         source = self.root / "maps" / "large.bin"
         original = bytes(range(256))

@@ -192,8 +192,10 @@ below was validated against **all 20 published day→map assignments** in the Ro
 
 The current Railway deployment is **one always-on service in one Railway project**, using the same `/data` volume for both features:
 
-- `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands. `/data` sends ZIP attachments of the actual volume files (all by default; filter with `/data ledger` or `/data maps`).
-- `railway_worker.py` supervises the Telegram poller and runs the existing `scheduler/entrypoint.sh` once at startup (idempotent catch-up), then daily at **00:30 UTC**. The frozen engine, arms, and ledger-writing implementation are unchanged.
+- `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/research`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands. `/data` sends ZIP attachments of the actual volume files (all by default; filter with `/data ledger`, `/data maps`, or `/data research`).
+- `railway_worker.py` supervises the Telegram poller, runs the existing `scheduler/entrypoint.sh` once at startup (idempotent catch-up), then daily at **00:30 UTC**, and starts the separate all-day admin-grid research monitor. The frozen engine, arms, and ledger-writing implementation are unchanged.
+- `admin_grid_research.py` polls public Telegram posts and fresh 1-minute Dukascopy bid/ask candles throughout the day. It runs 15 isolated hypotheses: five map-grade paths (`RED_ONLY`, `BLUE_ONLY`, `MIXED_MARKS`, `MARKED_GRID`, `FULL_GRID`) crossed with the three existing frozen trade-rule parameter sets. Results go only to `/data/admin_grid/`, never the frozen `/data/ledger/`.
+- `admin_map.py` is the research-only parser/timeline: it accepts reversed range notation, carries the latest map forward until a later map is published, and uses publication timestamps to avoid look-ahead. The daily ledger parser's default behavior remains unchanged; its optional longer lookback is used only by the research monitor.
 
 `Dockerfile` builds the complete app. `railway.json` now starts `python /app/railway_worker.py`; it intentionally has **no Railway Cron Schedule** because the worker stays alive. The supervisor owns the daily timing instead.
 
@@ -209,13 +211,19 @@ Use the existing Railway project/service and this repository branch (`arena/bff4
 
 **Do not create a second reader service or attach a second volume.** The combined worker reads and writes the same mounted volume in the existing service. `/start` works independently of ledger contents; history commands need the volume. The daily startup catch-up is idempotent and does not alter the frozen strategy.
 
-For debugging: the one-shot ledger command remains `sh scheduler/entrypoint.sh`; the always-on Railway command is `python /app/railway_worker.py`. The old cron-only deployment walkthrough in `docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md` is historical; follow this section for the integrated deployment.
+For debugging: the one-shot frozen-ledger command remains `sh scheduler/entrypoint.sh`; the always-on Railway command is `python /app/railway_worker.py`. The old cron-only deployment walkthrough in `docs/RAILWAY_DEPLOY_AND_AGENT_PROMPT_2026-12-16.md` is historical; follow this section for the integrated deployment.
+
+### Separate admin-grid research paths
+
+The always-on monitor stores channel posts, its own rolling quote cache, live status, and completed model trades in `/data/admin_grid/` (`maps/`, `price/`, `status.jsonl`, `current.json`, `trades.jsonl`). It records per-arm trade/session counts and marks an arm ready for review at **100 closed trades OR 20 eligible trading sessions with usable quotes and an applicable map**. Those are review thresholds, not proof of profitability; all 15 paths are correlated alternatives on shared market data, so their counts must not be pooled as independent trades.
+
+Signal rows also include the feed's volume measure and its trailing-20 median ratio when available. This is Dukascopy candle tick-volume, **not centralized XAU/USD traded volume**. Live research cycles require at least 30 bid/ask bars and reject a feed whose newest common bar is over three minutes old; stale-feed intervals do not count toward session coverage. The initial research paths use the frozen rule parameters and vary map-grade inclusion; they do not yet claim to have reverse-engineered the admin's manual map-construction process. No live orders are sent.
 
 ---
 
-## Acceptance tests (T1–T6) — results 2026-12-15
+## Acceptance tests (T1–T8) — results 2026-12-19
 
-`sh tools/run_acceptance.sh` (stdlib `unittest`, 42 tests, ~7 s). Full outputs: `docs/ACCEPTANCE_TESTS.md`.
+`sh tools/run_acceptance.sh` (stdlib `unittest`, 47 tests, ~7 s), plus `PYTHONPATH=telegram_reader_bot python -m unittest discover -s telegram_reader_bot/tests -v` (11 Telegram-reader tests). Both passed on 2026-12-19. `docs/ACCEPTANCE_TESTS.md` contains the T1–T6 protocol; this repo adds T7–T8 below.
 
 | Test | What it proves | Result |
 |---|---|---|
@@ -224,8 +232,11 @@ For debugging: the one-shot ledger command remains `sh scheduler/entrypoint.sh`;
 | **T3** backfill (12 sessions) | 2026-12-01..04, 12-07..11, 12-14 + 12-15 partial through the CLI | **PASS** — day totals equal `variants_validation_r6.csv`, `variants_explore_dec07_14_r6.csv`, `prospective_dec15_partial_round6.json`; all rows `backfill:true`, gate counter stays 0 |
 | **T4** idempotency | double run → 0 new rows, exit 0 | **PASS** (+ recompute appends `supersedes`, partial→final supersedes, lockfile guard) |
 | **T5** failure modes | missing price, missing map, unparseable map, non-closed session, spec drift, dry-run | **PASS** — exactly one `status.jsonl` row each, exit 0 (`spec_mismatch` exit 2), no crash |
-| **T6** manifest & append-only | `SHA256SUMS` over the repo; ledger append-only | **PASS** — `python3 tools/make_manifest.py --check` OK; re-runs append bytes, never rewrite |
+| **T6** manifest & append-only | `SHA256SUMS` over the repo; ledger append-only | **PASS** — manifest check OK; re-runs append bytes, never rewrite |
+| **T7** map timeline | reversed range normalization, carry-forward, publication cutoff | **PASS** — 3 focused tests |
+| **T8** parallel grid research | 15-path matrix, isolated storage, active map selection, per-arm session progress | **PASS** — 2 focused tests |
 
+Telegram reader tests: **PASS — 11 tests**, including `/research` status and `/data research` export. These validate the interface offline; no Railway deploy or live-feed cycle was performed in this workspace.
 ### What the backfill ledger says (NOT prospective evidence)
 
 Backfill of the 11 published sessions (all rows `backfill:true`, excluded from the gate counter):
@@ -249,13 +260,14 @@ xau_paper_ledger/ (this repo root)
   parse_map.py               Telegram map parser + validated day→map selection rule
   ledger/                    append-only outputs (committed): candidates.jsonl, summary.jsonl,
                              status.jsonl, README.md, snapshots/
-  tests/                     T1–T6 acceptance tests (stdlib unittest) + fixtures
+  tests/                     T1–T8 acceptance tests (stdlib unittest) + fixtures
   scheduler/                 entrypoint.sh (Railway), cron.example, railway.toml.example,
                              github-actions.example.yml, README.md
   docs/                      design note, Round-6 report, handoff, frozen tracking set, protocol,
                              NEXT_AGENT_PROMPT, ACCEPTANCE_TESTS.md
   tools/                     make_manifest.py (SHA256SUMS), run_acceptance.sh
   Dockerfile, railway.json, railway_worker.py   combined always-on Railway deployment
+  admin_map.py, admin_grid_research.py          separate intraday research monitor and map timeline
   telegram_reader_bot/        read-only Telegram user interface (no broker/trading commands)
   requirements.txt           dukascopy-python==7.0.0
   SHA256SUMS                 manifest of every tracked file
@@ -267,8 +279,9 @@ xau_paper_ledger/ (this repo root)
   one row per minute (1,380 rows for a normal day; 1,180–1,320 on early-close days).
 - Dukascopy XAU-USD is an **OTC spot proxy**, not Eplanet/MT5 and not futures; candles are public and
   need no credentials.
-- The map post is published the previous evening UTC (~21:40–23:45Z); a zone cannot be traded before
-  `map_post_time_utc` (the engine enforces `t < pub`).
+- Maps may be published daily or less often and may remain active until replaced. A zone cannot be
+  used before its `map_post_time_utc`; the research timeline carries maps forward without applying
+  future map updates to earlier bars.
 - The research bundle (`_reference/` in the workspace archive) is preserved unchanged outside this repo.
 
 ## Who this is for / what happens next

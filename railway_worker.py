@@ -66,10 +66,20 @@ def start_telegram() -> tuple[threading.Thread, list[BaseException]]:
     return thread, failures
 
 
+def start_admin_grid_monitor() -> threading.Thread:
+    """Launch the independent intraday map/price research paths."""
+    from admin_grid_research import monitor_loop
+
+    thread = threading.Thread(target=monitor_loop, name="admin-grid-research", daemon=True)
+    thread.start()
+    return thread
+
+
 def supervise(sleep: Callable[[float], None] = time.sleep) -> None:
     os.chdir(ROOT)
     seed_volume()
     telegram_thread, failures = start_telegram()
+    admin_grid_thread = start_admin_grid_monitor()
 
     # Catch up the latest closed UTC session on startup. Ledger idempotency makes
     # this safe after deploys/restarts and avoids losing a run while the worker
@@ -82,6 +92,8 @@ def supervise(sleep: Callable[[float], None] = time.sleep) -> None:
         if not telegram_thread.is_alive():
             reason = str(failures[0]) if failures else "Telegram polling thread exited"
             raise RuntimeError(reason)
+        if not admin_grid_thread.is_alive():
+            raise RuntimeError("admin-grid research monitor exited")
         remaining = (next_run - dt.datetime.now(UTC)).total_seconds()
         if remaining <= 0:
             run_daily()
