@@ -1,0 +1,813 @@
+{
+  "boundary": "post parsing and geometry inventory only; not a trading-performance test",
+  "by_date": [
+    {
+      "candidate_post_ids": [
+        "4635"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 12.0,
+      "median_zone_width": 1.5,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "4635"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 5,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-10-30"
+    },
+    {
+      "candidate_post_ids": [
+        "4722"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 17.0,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "4722"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "static_or_unmarked": 20
+      },
+      "trading_date_utc": "2026-11-02"
+    },
+    {
+      "candidate_post_ids": [
+        "4792"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 16.0,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "4792"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 3,
+        "static_or_unmarked": 17
+      },
+      "trading_date_utc": "2026-11-03"
+    },
+    {
+      "candidate_post_ids": [
+        "4871"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 16.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "4871"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 3,
+        "static_or_unmarked": 17
+      },
+      "trading_date_utc": "2026-11-04"
+    },
+    {
+      "candidate_post_ids": [
+        "4950"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 16.5,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "4950"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "static_or_unmarked": 20
+      },
+      "trading_date_utc": "2026-11-05"
+    },
+    {
+      "candidate_post_ids": [
+        "5006"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 15.0,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5006"
+      ],
+      "selected_zone_count": 26,
+      "selection_status": "ok",
+      "strength_counts": {
+        "static_or_unmarked": 26
+      },
+      "trading_date_utc": "2026-11-06"
+    },
+    {
+      "candidate_post_ids": [
+        "5078",
+        "5080"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 1,
+      "median_center_gap": 13.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5078"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 1,
+        "static_or_unmarked": 19
+      },
+      "trading_date_utc": "2026-11-09"
+    },
+    {
+      "candidate_post_ids": [
+        "5126",
+        "5133"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 1,
+      "median_center_gap": 13.0,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5126"
+      ],
+      "selected_zone_count": 20,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 5,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-11-10"
+    },
+    {
+      "candidate_post_ids": [
+        "5272",
+        "5280"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 10.5,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 1,
+      "selected_post_ids": [
+        "5280"
+      ],
+      "selected_zone_count": 24,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 14,
+        "static_or_unmarked": 10
+      },
+      "trading_date_utc": "2026-11-11"
+    },
+    {
+      "candidate_post_ids": [
+        "5343"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 12.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5343"
+      ],
+      "selected_zone_count": 38,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 14,
+        "mixed_normal_max": 7,
+        "normal": 17
+      },
+      "trading_date_utc": "2026-11-16"
+    },
+    {
+      "candidate_post_ids": [
+        "5368"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 13.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5368"
+      ],
+      "selected_zone_count": 38,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 20,
+        "mixed_normal_max": 1,
+        "normal": 17
+      },
+      "trading_date_utc": "2026-11-17"
+    },
+    {
+      "candidate_post_ids": [
+        "5447"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 13.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5447"
+      ],
+      "selected_zone_count": 41,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 17,
+        "mixed_normal_max": 9,
+        "normal": 15
+      },
+      "trading_date_utc": "2026-11-19"
+    },
+    {
+      "candidate_post_ids": [
+        "5480"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5480"
+      ],
+      "selected_zone_count": 81,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 7,
+        "mixed_normal_max": 19,
+        "normal": 10,
+        "static_or_unmarked": 45
+      },
+      "trading_date_utc": "2026-11-20"
+    },
+    {
+      "candidate_post_ids": [
+        "5506"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 5.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5506"
+      ],
+      "selected_zone_count": 75,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 17,
+        "mixed_normal_max": 9,
+        "normal": 17,
+        "static_or_unmarked": 32
+      },
+      "trading_date_utc": "2026-11-23"
+    },
+    {
+      "candidate_post_ids": [
+        "5631"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5631"
+      ],
+      "selected_zone_count": 37,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 5,
+        "normal": 6,
+        "static_or_unmarked": 20
+      },
+      "trading_date_utc": "2026-11-24"
+    },
+    {
+      "candidate_post_ids": [
+        "5680"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5680"
+      ],
+      "selected_zone_count": 35,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 7,
+        "normal": 9,
+        "static_or_unmarked": 13
+      },
+      "trading_date_utc": "2026-11-25"
+    },
+    {
+      "candidate_post_ids": [
+        "5686"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5686"
+      ],
+      "selected_zone_count": 36,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 4,
+        "mixed_normal_max": 10,
+        "normal": 8,
+        "static_or_unmarked": 14
+      },
+      "trading_date_utc": "2026-11-26"
+    },
+    {
+      "candidate_post_ids": [
+        "5727"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 5.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5727"
+      ],
+      "selected_zone_count": 46,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 7,
+        "normal": 8,
+        "static_or_unmarked": 25
+      },
+      "trading_date_utc": "2026-11-27"
+    },
+    {
+      "candidate_post_ids": [
+        "5749"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.25,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5749"
+      ],
+      "selected_zone_count": 39,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 12,
+        "mixed_normal_max": 2,
+        "normal": 10,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-11-30"
+    },
+    {
+      "candidate_post_ids": [
+        "5823"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5823"
+      ],
+      "selected_zone_count": 44,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 4,
+        "normal": 9,
+        "static_or_unmarked": 25
+      },
+      "trading_date_utc": "2026-12-01"
+    },
+    {
+      "candidate_post_ids": [
+        "5880"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 8.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5880"
+      ],
+      "selected_zone_count": 34,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 4,
+        "mixed_normal_max": 9,
+        "normal": 4,
+        "static_or_unmarked": 17
+      },
+      "trading_date_utc": "2026-12-02"
+    },
+    {
+      "candidate_post_ids": [
+        "5906"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 9.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5906"
+      ],
+      "selected_zone_count": 35,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 5,
+        "normal": 6,
+        "static_or_unmarked": 18
+      },
+      "trading_date_utc": "2026-12-03"
+    },
+    {
+      "candidate_post_ids": [
+        "5986",
+        "5992",
+        "6020"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 1,
+      "median_center_gap": 8.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "5986",
+        "6020"
+      ],
+      "selected_zone_count": 48,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 10,
+        "mixed_normal_max": 5,
+        "normal": 8,
+        "static_or_unmarked": 25
+      },
+      "trading_date_utc": "2026-12-04"
+    },
+    {
+      "candidate_post_ids": [
+        "6128"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6128"
+      ],
+      "selected_zone_count": 44,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 11,
+        "mixed_normal_max": 2,
+        "normal": 9,
+        "static_or_unmarked": 22
+      },
+      "trading_date_utc": "2026-12-07"
+    },
+    {
+      "candidate_post_ids": [
+        "6211"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6211"
+      ],
+      "selected_zone_count": 46,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 11,
+        "mixed_normal_max": 6,
+        "normal": 4,
+        "static_or_unmarked": 25
+      },
+      "trading_date_utc": "2026-12-08"
+    },
+    {
+      "candidate_post_ids": [
+        "6247"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.75,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6247"
+      ],
+      "selected_zone_count": 33,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 9,
+        "mixed_normal_max": 6,
+        "normal": 3,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-12-09"
+    },
+    {
+      "candidate_post_ids": [
+        "6487",
+        "6563",
+        "6570"
+      ],
+      "dropped_without_max_count": 1,
+      "duplicate_post_count": 1,
+      "median_center_gap": 8.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6487"
+      ],
+      "selected_zone_count": 30,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 4,
+        "mixed_normal_max": 3,
+        "normal": 6,
+        "static_or_unmarked": 17
+      },
+      "trading_date_utc": "2026-12-10"
+    },
+    {
+      "candidate_post_ids": [
+        "6599"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6599"
+      ],
+      "selected_zone_count": 37,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 4,
+        "normal": 11,
+        "static_or_unmarked": 16
+      },
+      "trading_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_post_ids": [
+        "6675"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 3.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6675"
+      ],
+      "selected_zone_count": 45,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 5,
+        "mixed_normal_max": 3,
+        "normal": 17,
+        "static_or_unmarked": 20
+      },
+      "trading_date_utc": "2026-12-14"
+    },
+    {
+      "candidate_post_ids": [
+        "6773"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 3.25,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6773"
+      ],
+      "selected_zone_count": 45,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 6,
+        "normal": 8,
+        "static_or_unmarked": 25
+      },
+      "trading_date_utc": "2026-12-15"
+    },
+    {
+      "candidate_post_ids": [
+        "6844"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 5.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6844"
+      ],
+      "selected_zone_count": 32,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 4,
+        "mixed_normal_max": 9,
+        "normal": 4,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-12-16"
+    },
+    {
+      "candidate_post_ids": [
+        "6878"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6878"
+      ],
+      "selected_zone_count": 35,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 5,
+        "mixed_normal_max": 10,
+        "normal": 4,
+        "static_or_unmarked": 16
+      },
+      "trading_date_utc": "2026-12-17"
+    },
+    {
+      "candidate_post_ids": [
+        "6917"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 15.0,
+      "median_zone_width": 2.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6917"
+      ],
+      "selected_zone_count": 33,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 4,
+        "mixed_normal_max": 13,
+        "normal": 6,
+        "static_or_unmarked": 10
+      },
+      "trading_date_utc": "2026-12-18"
+    },
+    {
+      "candidate_post_ids": [
+        "6991"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 6.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "6991"
+      ],
+      "selected_zone_count": 34,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 8,
+        "mixed_normal_max": 6,
+        "normal": 5,
+        "static_or_unmarked": 15
+      },
+      "trading_date_utc": "2026-12-21"
+    },
+    {
+      "candidate_post_ids": [
+        "7030"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 1.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "7030"
+      ],
+      "selected_zone_count": 42,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 5,
+        "normal": 8,
+        "static_or_unmarked": 23
+      },
+      "trading_date_utc": "2026-12-22"
+    },
+    {
+      "candidate_post_ids": [
+        "7080"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 4.5,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "7080"
+      ],
+      "selected_zone_count": 38,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 6,
+        "mixed_normal_max": 6,
+        "normal": 7,
+        "static_or_unmarked": 19
+      },
+      "trading_date_utc": "2026-12-23"
+    },
+    {
+      "candidate_post_ids": [
+        "7106"
+      ],
+      "dropped_without_max_count": 0,
+      "duplicate_post_count": 0,
+      "median_center_gap": 7.0,
+      "median_zone_width": 1.0,
+      "replaced_post_count": 0,
+      "selected_post_ids": [
+        "7106"
+      ],
+      "selected_zone_count": 34,
+      "selection_status": "ok",
+      "strength_counts": {
+        "max": 7,
+        "mixed_normal_max": 7,
+        "normal": 4,
+        "static_or_unmarked": 16
+      },
+      "trading_date_utc": "2026-12-24"
+    }
+  ],
+  "channel_posts": 2479,
+  "diagnostics": [],
+  "first_map_date": "2026-10-30",
+  "html_restored_map_posts": 44,
+  "html_restored_posts": 2295,
+  "last_map_date": "2026-12-24",
+  "parsed_map_posts": 44,
+  "schema": "admin_grid_archive_audit/v1",
+  "source_file": "channel_posts.jsonl",
+  "unique_map_dates": 37
+}

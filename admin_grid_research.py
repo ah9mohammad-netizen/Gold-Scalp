@@ -61,6 +61,13 @@ def _append_jsonl(path: Path, row: dict[str, Any]) -> None:
         stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+def _atomic_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+    tmp.replace(path)
+
+
 def _atomic_json(path: Path, obj: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -87,7 +94,32 @@ def _fetch_posts(posts_path: Path, html_dir: Path, trade_date: str) -> tuple[lis
         if pid is not None and str(pid) not in cached:
             cached[str(pid)] = post
             _append_jsonl(posts_path, post)
-    return sorted(cached.values(), key=lambda p: (p.get("timestamp_utc") or "", int(p.get("id") or 0))), pages
+
+    # Keep the append-only parser output as raw evidence, but run map selection
+    # from a resolved copy built from each Telegram post's actual body. Telegram
+    # puts quoted reply previews in a class that the frozen parser can mistake
+    # for the post body; those previews can be truncated map fragments.
+    actual_path = posts_path.with_name("channel_posts_actual.jsonl")
+    if actual_path.is_file():
+        actual_cache = _read_cached_posts(actual_path)
+    else:
+        actual_cache = {str(p["id"]): p for p in admin_map.restore_posts_from_html(
+            list(cached.values()), html_dir) if p.get("id") is not None}
+    restored_fetched = admin_map.restore_posts_from_html(posts, html_dir)
+    changed = False
+    for post in restored_fetched:
+        pid = post.get("id")
+        if pid is None:
+            continue
+        key = str(pid)
+        old = actual_cache.get(key)
+        if old is None or (post.get("html_sha256") and old.get("text") != post.get("text")):
+            actual_cache[key] = post
+            changed = True
+    if changed or not actual_path.is_file():
+        resolved = sorted(actual_cache.values(), key=lambda p: (p.get("timestamp_utc") or "", int(p.get("id") or 0)))
+        _atomic_jsonl(actual_path, resolved)
+    return sorted(actual_cache.values(), key=lambda p: (p.get("timestamp_utc") or "", int(p.get("id") or 0))), pages
 
 
 def _refresh_quotes(trade_date: str, price_dir: Path, now: dt.datetime, minutes: int = 15) -> dict[str, Any]:
@@ -331,7 +363,8 @@ def run_cycle(data_root: Path = Path("/data"), now: dt.datetime | None = None,
     price_dir.mkdir(parents=True, exist_ok=True)
 
     pages: list[dict[str, Any]] = []
-    posts = _read_cached_posts(posts_path)
+    actual_posts_path = maps_dir / "channel_posts_actual.jsonl"
+    posts = _read_cached_posts(actual_posts_path if actual_posts_path.is_file() else posts_path)
     if fetch_posts:
         fetched, pages = _fetch_posts(posts_path, maps_dir / "html", trade_date)
         posts = {str(p["id"]): p for p in fetched if p.get("id") is not None}
@@ -410,7 +443,7 @@ def run_cycle(data_root: Path = Path("/data"), now: dt.datetime | None = None,
             "strategy_arm_rows": grid_arm_rows,
             "grid_trade_count": len(_jsonl(out_dir / "grid_trades.jsonl")),
             "trade_output": "grid_trades.jsonl (separate from admin-grade-path trades and frozen ledger)",
-            "construction_note": "REGULARIZED_ADMIN uses only published admin-zone centers and widths; it equalizes spacing and does not use intraday price data to construct the grid",
+            "construction_note": "REGULARIZED_ADMIN is an admin-anchored post-publication geometry control, not an independent grid predictor; it uses the published zones and equalizes spacing",
         },
         "closed_trade_count": len(_jsonl(out_dir / "trades.jsonl")),
 

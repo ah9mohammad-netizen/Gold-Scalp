@@ -1,9 +1,10 @@
-"""Paper-only methods for constructing regularized grids from published admin zones.
+"""Paper-only geometry baseline from the published admin grid.
 
-The admin grid is the reference. REGULARIZED_ADMIN keeps its observed outer
-center range and median zone width, but replaces irregular center spacing with
-equal spacing. This is a deliberately small, auditable hypothesis set; it does
-not alter the frozen engine or frozen ledger.
+REGULARIZED_ADMIN is deliberately an admin-anchored post-publication control:
+it keeps the admin zones' outer center range and median width, then equalizes
+center spacing. It is not an independent grid predictor and cannot by itself
+answer how to generate a grid without seeing the admin's current map. The
+frozen engine and frozen ledger are not altered.
 """
 from __future__ import annotations
 
