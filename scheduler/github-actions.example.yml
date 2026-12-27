@@ -1,0 +1,38 @@
+# Optional free alternative to Railway: run the same ledger daily on GitHub Actions
+# and commit ledger/ back to the repo. NOT enabled by default (the default deploy is
+# Railway, see scheduler/README.md). If you use this, disable the Railway cron so the
+# same date is not scored twice (idempotency would no-op the second run, but keep one).
+name: xau-paper-ledger-daily
+on:
+  schedule:
+    - cron: '30 0 * * *'   # 00:30 UTC daily
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'trading date YYYY-MM-DD (default: yesterday UTC)'
+        required: false
+permissions:
+  contents: write
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run daily ledger
+        run: |
+          if [ -n "${{ github.event.inputs.date }}" ]; then
+            python -I run_daily.py --date "${{ github.event.inputs.date }}" --log-json
+          else
+            python -I run_daily.py --log-json
+          fi
+      - name: Commit ledger (append-only rows)
+        run: |
+          git config user.name  "xau-paper-ledger-bot"
+          git config user.email "xau-paper-ledger-bot@users.noreply.github.com"
+          git add ledger/candidates.jsonl ledger/summary.jsonl ledger/status.jsonl ledger/snapshots
+          git diff --cached --quiet || git commit -m "ledger: daily run $(date -u +%F)"
+          git push

@@ -1,0 +1,12 @@
+variant,partition,n,total_R,mean_R,median_R,win_pct,maxDD,sessions,pos_sessions,excl_best,ci95_lo,ci95_hi,per_session
+INCUMBENT,prospective_dec15_partial,1,-1.06,-1.06,-1.06,0.0,-1.06,1,0,0.0,-1.06,-1.06,"{""2026-12-15"": -1.06}"
+TIME_EXCLUDE_0004,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}
+TIME_EXCLUDE_0004_ATR2.0,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}
+ATR_STOP_2.0,prospective_dec15_partial,1,-1.0667,-1.0667,-1.0667,0.0,-1.0667,1,0,0.0,-1.0667,-1.0667,"{""2026-12-15"": -1.0667}"
+DIR_4H_DRIFT,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}
+TIME_EXCLUDE_0004_DRIFT,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}
+FILTER_SPREAD_0.60,prospective_dec15_partial,1,-1.06,-1.06,-1.06,0.0,-1.06,1,0,0.0,-1.06,-1.06,"{""2026-12-15"": -1.06}"
+STRUCT_STOP_2.0,prospective_dec15_partial,1,-1.0676,-1.0676,-1.0676,0.0,-1.0676,1,0,0.0,-1.0676,-1.0676,"{""2026-12-15"": -1.0676}"
+SPREAD_EXCLUDE_0.60,prospective_dec15_partial,1,-1.06,-1.06,-1.06,0.0,-1.06,1,0,0.0,-1.06,-1.06,"{""2026-12-15"": -1.06}"
+TIME_EXCLUDE_0004_ATR2.0_DRIFT,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}
+TIME_EXCLUDE_0004_ATR2.0_BREAKEVEN_1R,prospective_dec15_partial,0,0.0,0.0,0.0,0.0,0.0,0,0,0.0,0.0,0.0,{}

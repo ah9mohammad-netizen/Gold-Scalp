@@ -1,0 +1,4 @@
+# Runtime dependencies (public data only; no credentials, no broker SDK).
+# dukascopy-python 7.0.0 is the exact version used by the Round-5/6 research fetch
+# (code/fetch_missing_days.py, code/fetch_audit_data.py); it pulls in `requests`.
+dukascopy-python==7.0.0

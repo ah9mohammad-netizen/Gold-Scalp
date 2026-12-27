@@ -1,0 +1,56 @@
+{
+  "checked": 10,
+  "mismatches": [],
+  "variants": {
+    "INCUMBENT": {
+      "n": 13,
+      "match": true,
+      "total_R": 4.22
+    },
+    "TIME_EXCLUDE_0004": {
+      "n": 10,
+      "match": true,
+      "total_R": 7.4
+    },
+    "FILTER_SPREAD_0.60": {
+      "n": 12,
+      "match": true,
+      "total_R": 5.28
+    },
+    "TIME_EXCLUDE_0004_SPREAD": {
+      "n": 10,
+      "match": true,
+      "total_R": 7.4
+    },
+    "ATR_STOP_2.0": {
+      "n": 13,
+      "match": true,
+      "total_R": 10.1784
+    },
+    "ATR_STOP_1.5": {
+      "n": 14,
+      "match": true,
+      "total_R": 2.7781
+    },
+    "DIR_4H_DRIFT": {
+      "n": 8,
+      "match": true,
+      "total_R": 9.52
+    },
+    "TIME_EXCLUDE_WEEKOPEN_30": {
+      "n": 13,
+      "match": true,
+      "total_R": 4.22
+    },
+    "TIME_EXCLUDE_0004_ATR2.0": {
+      "n": 10,
+      "match": true,
+      "total_R": 13.3348
+    },
+    "TIME_EXCLUDE_0004_DRIFT": {
+      "n": 8,
+      "match": true,
+      "total_R": 9.52
+    }
+  }
+}

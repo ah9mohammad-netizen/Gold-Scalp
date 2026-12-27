@@ -1,0 +1,183 @@
+{
+ "schema": "xau_paper_ledger/v1",
+ "created_utc": "2026-12-15T13:49:01Z",
+ "purpose": "Frozen spec of the daily paper-trading ledger (measurement instrument). Port of the Round-6 frozen tracking set for the three ledger arms. No tuning, no new variants, no profitability claims.",
+ "boundaries": [
+  "NO account, NO broker connection, NO credentials, NO orders, NO money movement.",
+  "Read-only public data only: Dukascopy public 1m XAU/USD candles + public Telegram page t.me/s/sabtenam_trade.",
+  "NEVER tune the strategy or add variants; the three arm dicts are frozen and hash-pinned below.",
+  "NEVER invent map zones; an unparseable or missing map is recorded as a status row, not guessed.",
+  "Backfill rows (backfill:true) are NOT prospective evidence and are never counted in the gate.",
+  "Evidence gate (>=100 prospective trades / >=20 prospective sessions) is NOT met at freeze time; the ledger measures it.",
+  "Everything UTC. Keep BOTH R and usd_per_oz per trade (sizing convention open for the user)."
+ ],
+ "engine": {
+  "file": "engine.py",
+  "sha256": "7a0e096d2228fdd77937b3bbd8ad631bad3f913385a8d370cd20dab6b5a78dea",
+  "bytes": 21461,
+  "origin": "r6_engine.py from the Round-6 research zip (code/r6_engine.py), copied byte-identical",
+  "port_note": "The frozen engine semantics are NOT re-implemented here: engine.py is the research file unchanged. run_daily.py imports it and only orchestrates fetch/parse/ledger around it. Acceptance test T1 proves the port trade-for-trade against the published Round-6 extended-train results."
+ },
+ "arm_order": [
+  "LEADER",
+  "INCUMBENT",
+  "TIME_EXCLUDE_0004"
+ ],
+ "arms": {
+  "LEADER": {
+   "tf": 1,
+   "break_buf": 0.0,
+   "pen": 1.0,
+   "cb": 0.5,
+   "confirm": 2,
+   "wait_min": 180,
+   "strength": "max",
+   "require_retest": true,
+   "invalidate_deep": false,
+   "sl": 5.0,
+   "tp": 10.0,
+   "exit_mode": "fixed",
+   "trail_dist": null,
+   "spread_max": null,
+   "vol_atr_p90": false,
+   "entry_hour_exclude": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "sl_mode": "atr",
+   "atr_k": 2.0,
+   "tp_mult": 2.0,
+   "require_4h_drift_align": false,
+   "skip_first_minutes_after_open": null,
+   "breakeven_at_R": null
+  },
+  "INCUMBENT": {
+   "tf": 1,
+   "break_buf": 0.0,
+   "pen": 1.0,
+   "cb": 0.5,
+   "confirm": 2,
+   "wait_min": 180,
+   "strength": "max",
+   "require_retest": true,
+   "invalidate_deep": false,
+   "sl": 5.0,
+   "tp": 10.0,
+   "exit_mode": "fixed",
+   "trail_dist": null,
+   "spread_max": null,
+   "vol_atr_p90": false,
+   "entry_hour_exclude": null,
+   "sl_mode": "fixed",
+   "atr_k": null,
+   "tp_mult": null,
+   "require_4h_drift_align": false,
+   "skip_first_minutes_after_open": null,
+   "breakeven_at_R": null
+  },
+  "TIME_EXCLUDE_0004": {
+   "tf": 1,
+   "break_buf": 0.0,
+   "pen": 1.0,
+   "cb": 0.5,
+   "confirm": 2,
+   "wait_min": 180,
+   "strength": "max",
+   "require_retest": true,
+   "invalidate_deep": false,
+   "sl": 5.0,
+   "tp": 10.0,
+   "exit_mode": "fixed",
+   "trail_dist": null,
+   "spread_max": null,
+   "vol_atr_p90": false,
+   "entry_hour_exclude": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "sl_mode": "fixed",
+   "atr_k": null,
+   "tp_mult": null,
+   "require_4h_drift_align": false,
+   "skip_first_minutes_after_open": null,
+   "breakeven_at_R": null
+  }
+ },
+ "arms_source": {
+  "file": "frozen_tracking_set_round6.json",
+  "sha256": "ef4fb23229404253718e6a4d609a4e064d25b6f468189eb90963232cf37073a3",
+  "frozen_at_utc": "2026-12-15T08:20:00Z",
+  "mapping": {
+   "LEADER": "TIME_EXCLUDE_0004_ATR2.0",
+   "INCUMBENT": "INCUMBENT",
+   "TIME_EXCLUDE_0004": "TIME_EXCLUDE_0004"
+  },
+  "note": "Arm parameter dicts are verbatim copies of frozen_tracking_set_round6.json['tracking_set'][name]; promoted_this_round = [] and the Round-6 search is closed (no strategy changes)."
+ },
+ "costs": {
+  "slip": 0.2,
+  "fee": 0.1,
+  "name": "base",
+  "stress_doubled": {
+   "slip": 0.4,
+   "fee": 0.2
+  },
+  "note": "Ledger records base costs only; doubled costs are for periodic reports."
+ },
+ "execution_model": {
+  "gap_mode": "fixed",
+  "entry_delay_min": 0,
+  "entry_fill": "next-minute ask.open (buy) / bid.open (sell) + slip*direction",
+  "exit_monitoring": "bid OHLC for a buy, ask OHLC for a sell; stop-first on ambiguity (stop_ambiguous_stop_first)",
+  "exit_fill": "stop or target price minus slip*direction; unresolved -> session_end at last bar close - slip",
+  "fee": "0.10 USD/oz round trip",
+  "one_position_at_a_time": true,
+  "R_formula": "((exit - entry) * direction - fee) / stop_distance",
+  "usd_per_oz": "R * stop_distance (both recorded per trade)"
+ },
+ "ledger": {
+  "dir": "ledger/",
+  "files": [
+   "candidates.jsonl",
+   "summary.jsonl",
+   "status.jsonl"
+  ],
+  "append_only": true,
+  "idempotency": "key = (trade_date); re-run with identical inputs writes nothing; --recompute appends a new version (supersedes); partial -> final supersedes the partial",
+  "status_values": [
+   "ok",
+   "missing_quotes",
+   "missing_map",
+   "map_parse_failed",
+   "spec_mismatch",
+   "partial_only",
+   "error"
+  ]
+ },
+ "evidence_gate": {
+  "min_prospective_trades": 100,
+  "min_prospective_sessions": 20,
+  "prospective_start_trade_date": "2026-12-15",
+  "first_prospective_map_id": "6773",
+  "status_at_freeze": "NOT met (the ledger has not yet accumulated prospective sessions)",
+  "rules": [
+   "only rows with backfill:false and is_partial:false and trade_date >= 2026-12-15 count",
+   "backfill:true rows, partial sessions and superseded versions never count",
+   "no paper bot -> real orders until the gate is met AND the user reviews execution explicitly"
+  ]
+ },
+ "protocol_refs": {
+  "protocol": "protocol_round6.json",
+  "protocol_file_sha256": "7e8a280ebc98cf59674af654113fcc6975930e02490fdadc88e6b425d78da9e2",
+  "protocol_canonical_sha256": "634d391ff5884b9417a11ea7d5f7a7b155da53e9ab6bb5f20d2c84221042c7d9",
+  "round": 6,
+  "leading_candidate": "TIME_EXCLUDE_0004_ATR2.0",
+  "promoted_this_round": []
+ },
+ "spec_sha256": "b66e29de8b2398a93185f99e3b19fc8b96b019fe9d0552e3661bd284b83e0c61",
+ "spec_hash_rule": "spec_sha256 = sha256(canonical_json({schema, arms, costs, engine_sha256: engine.sha256, protocol_refs}))"
+}

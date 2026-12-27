@@ -1,0 +1,15 @@
+# Equivalent of ../railway.json (Railway reads EITHER railway.json OR railway.toml at the repo root).
+# This copy is documentation only: the active file is /railway.json.
+# NOTE: Railway's config-as-code (railway.json / railway.toml) is being deprecated
+# (existing services keep working until 2027-01-01). The cron schedule and start
+# command can always be set in the Railway dashboard: Service -> Settings ->
+# Cron Schedule = "30 0 * * *" (UTC), Start Command = "sh scheduler/entrypoint.sh".
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "sh scheduler/entrypoint.sh"
+cronSchedule = "30 0 * * *"
+restartPolicyType = "NEVER"
+restartPolicyMaxRetries = 0
