@@ -194,7 +194,7 @@ The current Railway deployment is **one always-on service in one Railway project
 
 - `telegram_reader_bot/bot.py` long-polls Telegram and serves read-only `/status`, `/summary`, `/research`, `/history`, `/day`, `/data`, `/bars`, and `/zones` commands. `/data` sends ZIP attachments of the actual volume files (all by default; filter with `/data ledger`, `/data maps`, or `/data research`).
 - `railway_worker.py` supervises the Telegram poller, runs the existing `scheduler/entrypoint.sh` once at startup (idempotent catch-up), then daily at **00:30 UTC**, and starts the separate all-day admin-grid research monitor. The frozen engine, arms, and ledger-writing implementation are unchanged.
-- `admin_grid_research.py` polls public Telegram posts and fresh 1-minute Dukascopy bid/ask candles throughout the day. It runs 15 isolated hypotheses: five map-grade paths (`RED_ONLY`, `BLUE_ONLY`, `MIXED_MARKS`, `MARKED_GRID`, `FULL_GRID`) crossed with the three existing frozen trade-rule parameter sets. Results go only to `/data/admin_grid/`, never the frozen `/data/ledger/`.
+- `admin_grid_research.py` polls public Telegram posts and fresh 1-minute Dukascopy bid/ask candles throughout the day. It keeps the original 15 admin-map grade-path hypotheses (`RED_ONLY`, `BLUE_ONLY`, `MIXED_MARKS`, `MARKED_GRID`, `FULL_GRID`) separate, and adds a distinct grid-construction benchmark: the published admin zones versus `REGULARIZED_ADMIN` (same outer zone-center range and median width, with equalized center spacing). Each grid is replayed against the three frozen trade-rule sets. Results go only to `/data/admin_grid/`, never the frozen `/data/ledger/`.
 - `admin_map.py` is the research-only parser/timeline: it accepts reversed range notation, carries the latest map forward until a later map is published, and uses publication timestamps to avoid look-ahead. The daily ledger parser's default behavior remains unchanged; its optional longer lookback is used only by the research monitor.
 
 `Dockerfile` builds the complete app. `railway.json` now starts `python /app/railway_worker.py`; it intentionally has **no Railway Cron Schedule** because the worker stays alive. The supervisor owns the daily timing instead.
@@ -215,7 +215,9 @@ For debugging: the one-shot frozen-ledger command remains `sh scheduler/entrypoi
 
 ### Separate admin-grid research paths
 
-The always-on monitor stores channel posts, its own rolling quote cache, live status, and completed model trades in `/data/admin_grid/` (`maps/`, `price/`, `status.jsonl`, `current.json`, `trades.jsonl`). It records per-arm trade/session counts and marks an arm ready for review at **100 closed trades OR 20 eligible trading sessions with usable quotes and an applicable map**. Those are review thresholds, not proof of profitability; all 15 paths are correlated alternatives on shared market data, so their counts must not be pooled as independent trades.
+The always-on monitor stores channel posts, its own rolling quote cache, live status, geometry benchmarks, and model trades in `/data/admin_grid/` (`maps/`, `price/`, `status.jsonl`, `current.json`, `trades.jsonl`, `grid_benchmarks.jsonl`, `grid_trades.jsonl`). `grid_benchmarks.jsonl` reports grid shape only (zone count/width/spacing, distance to admin centers, and overlap); it does not score strategy performance. `grid_trades.jsonl` contains paper simulations for the two construction methods crossed with the three frozen strategies, kept distinct from admin grade-path simulations and from `/data/ledger/`. `REGULARIZED_ADMIN` is generated solely from the published admin zones—not intraday price extrema—so its grid can be reconstructed from its map lineage without using future price data. The 15 admin grade paths remain correlated alternatives on shared market data; the new six grid-strategy combinations are a separate overlapping research family. Never pool these rows as independent trades or describe model outcomes as executions.
+
+The existing admin-path progress counters use the monitor's current minimum-bar/session definition and are review reminders only; they do not establish a complete-session evidence gate. Before a conclusion, apply a consistent full-session coverage and missing-data rule, audit map revisions/supersession and quote gaps, and compare arm results on shared signal identities. Geometry similarity and short-sample P&L are not proof that a generated grid or trading strategy is better. No live orders are supported.
 
 Signal rows also include the feed's volume measure and its trailing-20 median ratio when available. This is Dukascopy candle tick-volume, **not centralized XAU/USD traded volume**. Live research cycles require at least 30 bid/ask bars and reject a feed whose newest common bar is over three minutes old; stale-feed intervals do not count toward session coverage. The initial research paths use the frozen rule parameters and vary map-grade inclusion; they do not yet claim to have reverse-engineered the admin's manual map-construction process. No live orders are sent.
 
@@ -267,7 +269,7 @@ xau_paper_ledger/ (this repo root)
                              NEXT_AGENT_PROMPT, ACCEPTANCE_TESTS.md
   tools/                     make_manifest.py (SHA256SUMS), run_acceptance.sh
   Dockerfile, railway.json, railway_worker.py   combined always-on Railway deployment
-  admin_map.py, admin_grid_research.py          separate intraday research monitor and map timeline
+  admin_map.py, grid_research.py, admin_grid_research.py  separate grid hypotheses, geometry benchmark and paper monitor
   telegram_reader_bot/        read-only Telegram user interface (no broker/trading commands)
   requirements.txt           dukascopy-python==7.0.0
   SHA256SUMS                 manifest of every tracked file

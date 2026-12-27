@@ -22,6 +22,7 @@ from typing import Any
 
 import admin_map
 import engine as E
+import grid_research as GR
 import parse_map as PM
 from fetch_quotes import CSV_FIELDS, parse_ts as quote_parse_ts, ts_display
 
@@ -226,8 +227,9 @@ def _arm_rows(trade_date: str, seq: list[dict[str, Any]], zones: list[dict[str, 
     return rows
 
 
-def _persist_closed(rows: list[dict[str, Any]], out_dir: Path) -> None:
-    path = out_dir / "trades.jsonl"
+def _persist_closed(rows: list[dict[str, Any]], out_dir: Path, filename: str = "trades.jsonl",
+                    schema: str = "admin_grid_paper/v1") -> None:
+    path = out_dir / filename
     known = set()
     for row in _jsonl(path):
         key = (row.get("trade_date"), row.get("arm"), row.get("map_id"), row.get("zone_index"), row.get("fire_utc"))
@@ -237,7 +239,50 @@ def _persist_closed(rows: list[dict[str, Any]], out_dir: Path) -> None:
             continue
         key = (row["trade_date"], row["arm"], row["map_id"], row["zone_index"], row["fire_utc"])
         if key not in known:
-            _append_jsonl(path, {**row, "schema": "admin_grid_paper/v1"})
+            _append_jsonl(path, {**row, "schema": schema})
+            known.add(key)
+
+
+def _grid_arm_rows(trade_date: str, seq: list[dict[str, Any]], grids: dict[str, list[dict[str, Any]]],
+                   price_dir: Path, spec: dict[str, Any], poll_time: str,
+                   final_session: bool = False) -> list[dict[str, Any]]:
+    """Replay each frozen strategy on admin-reference and generated grids separately."""
+    rows = []
+    for method, method_zones in grids.items():
+        for strategy in STRATEGY_NAMES:
+            params = copy.deepcopy(spec["arms"][strategy])
+            params["strength"] = "all"
+            canddata, _ = E.candidates({trade_date: seq}, {trade_date: method_zones}, params)
+            trades, _ = E.simulate(canddata, params, spec["costs"]["slip"], spec["costs"]["fee"], "fixed", 0)
+            fires = {(str(c["map"]), int(c["zone"])): c["fire"]
+                     for c in canddata.get(trade_date, (seq, []))[1]}
+            for trade in trades:
+                fire_index = fires.get((str(trade["map"]), int(trade["zone"])))
+                fire_time = seq[fire_index]["t"].isoformat() if fire_index is not None else None
+                status = "closed" if final_session or trade["exit_reason"] != "session_end" else "open"
+                rows.append({
+                    "trade_date": trade_date, "arm": f"{method}__{strategy}", "strategy": strategy,
+                    "grid_method": method, "map_id": str(trade["map"]), "zone_index": int(trade["zone"]),
+                    "source_admin_map_ids": sorted({str(z.get("map_id")) for z in method_zones}),
+                    "fire_utc": fire_time, "side": trade["side"],
+                    "entry_utc": trade["entry_time"], "exit_utc": trade["exit_time"],
+                    "entry": trade["entry"], "exit_or_mark": trade["exit"],
+                    "stop": trade["stop"], "target": trade["target"], "stop_dist": trade["stop_dist"],
+                    "R_or_mark_R": trade["R"], "exit_reason": trade["exit_reason"],
+                    "position_status": status, "poll_utc": poll_time,
+                    **(_volume_features(trade_date, price_dir, fire_time) if fire_time else {}),
+                })
+    return rows
+
+
+def _persist_grid_benchmarks(rows: list[dict[str, Any]], out_dir: Path) -> None:
+    path = out_dir / "grid_benchmarks.jsonl"
+    known = {(r.get("trade_date"), r.get("active_map_date"), tuple(r.get("map_ids", [])), r.get("grid_method"))
+             for r in _jsonl(path)}
+    for row in rows:
+        key = (row.get("trade_date"), row.get("active_map_date"), tuple(row.get("map_ids", [])), row.get("grid_method"))
+        if key not in known:
+            _append_jsonl(path, {**row, "schema": "admin_grid_geometry/v1"})
             known.add(key)
 
 
@@ -268,7 +313,7 @@ def _review_progress(out_dir: Path, eligible_arms: list[str], trade_date: str) -
             "mean_R": round(sum(values) / count, 4) if count else None,
             "win_pct": round(100 * sum(v > 0 for v in values) / count, 2) if count else None,
             "review_threshold_met": count >= 100 or sessions >= 20,
-            "threshold_rule": "review when this arm reaches 100 closed trades OR 20 sessions with at least one closed trade",
+            "threshold_rule": "review reminder at 100 closed model trades OR 20 observed dates with at least 30 common bars and a parsed active map; zero-trade dates count",
         }
     return result
 
@@ -311,6 +356,17 @@ def run_cycle(data_root: Path = Path("/data"), now: dt.datetime | None = None,
             previous_rows = _arm_rows(previous_date, previous_seq, previous_zones, price_dir,
                                      spec, now.isoformat(), final_session=True)
             _persist_closed(previous_rows, out_dir)
+            previous_grids = GR.build_grids(previous_zones, previous_date)
+            previous_grid_rows = _grid_arm_rows(previous_date, previous_seq, previous_grids, price_dir,
+                                                spec, now.isoformat(), final_session=True)
+            _persist_closed(previous_grid_rows, out_dir, "grid_trades.jsonl", "admin_grid_strategy_paper/v1")
+            previous_benchmarks = [
+                {"trade_date": previous_date, "active_map_date": previous_active.get("active_map_date"),
+                 "map_ids": previous_active.get("map_ids", [r.get("map_id") for r in previous_active.get("selected", [])]),
+                 **benchmark}
+                for benchmark in GR.benchmark_grids(previous_grids)
+            ]
+            _persist_grid_benchmarks(previous_benchmarks, out_dir)
 
     quote_status = {"status": "not_requested", "rows": 0, "last_utc": None}
     if fetch_prices:
@@ -327,6 +383,17 @@ def run_cycle(data_root: Path = Path("/data"), now: dt.datetime | None = None,
     arm_rows = _arm_rows(trade_date, seq, zones, price_dir, spec, now.isoformat()) if len(seq) >= MIN_ELIGIBLE_BARS and zones else []
     _persist_closed(arm_rows, out_dir)
 
+    grids = GR.build_grids(zones, trade_date) if zones else {m: [] for m in GR.METHODS}
+    grid_benchmarks = [
+        {"trade_date": trade_date, "active_map_date": active.get("active_map_date"),
+         "map_ids": [str(r.get("map_id")) for r in selected], **benchmark}
+        for benchmark in GR.benchmark_grids(grids)
+    ]
+    _persist_grid_benchmarks(grid_benchmarks, out_dir)
+    grid_arm_rows = (_grid_arm_rows(trade_date, seq, grids, price_dir, spec, now.isoformat())
+                     if len(seq) >= MIN_ELIGIBLE_BARS and zones else [])
+    _persist_closed(grid_arm_rows, out_dir, "grid_trades.jsonl", "admin_grid_strategy_paper/v1")
+
     result = {
         "schema": "admin_grid_monitor/v1", "poll_utc": now.isoformat(),
         "trade_date": trade_date, "map_status": active.get("status"),
@@ -337,11 +404,19 @@ def run_cycle(data_root: Path = Path("/data"), now: dt.datetime | None = None,
         "strategies": list(STRATEGY_NAMES), "map_paths": list(MAP_PATHS),
         "eligible_arms": eligible_arms,
         "arm_rows": arm_rows,
+        "grid_research": {
+            "methods": list(GR.METHODS),
+            "benchmark_rows": grid_benchmarks,
+            "strategy_arm_rows": grid_arm_rows,
+            "grid_trade_count": len(_jsonl(out_dir / "grid_trades.jsonl")),
+            "trade_output": "grid_trades.jsonl (separate from admin-grade-path trades and frozen ledger)",
+            "construction_note": "REGULARIZED_ADMIN uses only published admin-zone centers and widths; it equalizes spacing and does not use intraday price data to construct the grid",
+        },
         "closed_trade_count": len(_jsonl(out_dir / "trades.jsonl")),
 
         "data_boundary": "paper research only; no orders; outcomes are model simulations",
     }
-    _append_jsonl(out_dir / "status.jsonl", {k: v for k, v in result.items() if k not in ("arm_rows", "review_progress_by_arm")})
+    _append_jsonl(out_dir / "status.jsonl", {k: v for k, v in result.items() if k not in ("arm_rows", "grid_research", "review_progress_by_arm")})
     result["review_progress_by_arm"] = _review_progress(out_dir, eligible_arms, trade_date)
     _atomic_json(out_dir / "current.json", result)
     return result

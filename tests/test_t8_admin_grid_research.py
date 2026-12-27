@@ -48,6 +48,10 @@ class AdminGridResearchTests(unittest.TestCase):
             self.assertEqual(result["review_progress_by_arm"]["FULL_GRID__LEADER"]["eligible_sessions"], 1)
             self.assertTrue((out / "current.json").is_file())
             self.assertTrue((out / "status.jsonl").is_file())
+            self.assertEqual(result["grid_research"]["methods"], ["ADMIN_REFERENCE", "REGULARIZED_ADMIN"])
+            self.assertEqual(len(result["grid_research"]["benchmark_rows"]), 2)
+            self.assertTrue((out / "grid_benchmarks.jsonl").is_file())
+            self.assertEqual(result["grid_research"]["grid_trade_count"], 0)
             self.assertFalse((root / "ledger").exists(), "research runner must not touch frozen ledger")
 
 
